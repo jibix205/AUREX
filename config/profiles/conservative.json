@@ -1,0 +1,7 @@
+{
+  "profile_name": "conservative",
+  "description": "A policy template with conservative risk preferences.",
+  "mode": "observation",
+  "enabled": true,
+  "overrides": {"risk_policy": "conservative"}
+}

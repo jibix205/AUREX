@@ -1,0 +1,24 @@
+{
+  "application_name": "AUREX AI Trading System",
+  "schema_version": 1,
+  "environment": "development",
+  "active_profile": "demo",
+  "accounts": [],
+  "plugin_settings": {},
+  "event_settings": {
+    "enabled": true,
+    "queue_capacity": 1000
+  },
+  "feature_flags": {
+    "ai_engine": true,
+    "news_filter": true,
+    "telegram": true,
+    "multi_account": true,
+    "backtesting": true,
+    "replay": true,
+    "optimization": true,
+    "strategy_plugins": true,
+    "broker_plugins": true,
+    "risk_plugins": true
+  }
+}

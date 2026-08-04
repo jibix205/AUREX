@@ -1,0 +1,7 @@
+{
+  "profile_name": "demo",
+  "description": "Template profile for simulated or demo-account operation.",
+  "mode": "demo",
+  "enabled": true,
+  "overrides": {}
+}
