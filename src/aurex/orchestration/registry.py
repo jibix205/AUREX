@@ -7,32 +7,8 @@ class StrategyRegistry:
   if strategy.strategy_id in self._items:raise ValueError(f'Duplicate strategy ID: {strategy.strategy_id}')
   self._items[strategy.strategy_id]=strategy;self._enabled[strategy.strategy_id]=True
  def remove(self,strategy_id:str)->None:self._items.pop(strategy_id);self._enabled.pop(strategy_id)
- def enable(self,strategy_id:str)->None:self._enabled[strategy_…27104 tokens truncated… events, knowledge, metrics)
-        structure = MarketStructureEngine(events, knowledge, metrics)
-        ai = DeterministicAIDecisionEngine(events, knowledge, metrics)
-        risk = InstitutionalRiskEngine(events, knowledge, metrics)
-        execution = UniversalExecutionEngine(broker, events, knowledge, metrics)
-        strategies = StrategyRegistry()
-        # The application composition caller supplies account/profile context and strategy plugins.
-        # An empty registry is intentionally safe: orchestration performs no trade work.
-        orchestrator = StrategyOrchestrationEngine(strategies, ai, risk, execution, events, knowledge, metrics)
-        scheduler = RuntimeScheduler(events, knowledge, metrics)
-        health = SystemHealthMonitor((), events, knowledge, metrics)
-        recovery = RecoveryEngine({}, events, knowledge, metrics)
-        container = RuntimeContainer(configuration, database, knowledge, events, metrics, mt5_gateway, broker, market_cache, market, structure, ai, risk,
-                                     execution, strategies, orchestrator, scheduler, health, recovery)
-        if self._dependencies.pipeline_factory:
-            container.trading_pipeline = self._dependencies.pipeline_factory(container)
-        if self._dependencies.operator_service_factory:
-            container.operator_services = self._dependencies.operator_service_factory.build()
-        return container
-
-    @staticmethod
-    def _resolve_root(root: Path) -> Path:
-        """Use the supplied project root, with a Windows-friendly fallback for portable tests."""
-        if (root / "config" / "base.json").exists():
-            return root
-        current = Path.cwd()
-        if (current / "config" / "base.json").exists():
-            return current
-        return root
+ def enable(self,strategy_id:str)->None:self._enabled[strategy_id]=True
+ def disable(self,strategy_id:str)->None:self._enabled[strategy_id]=False
+ def get(self,strategy_id:str)->StrategyPlugin:return self._items[strategy_id]
+ def all(self)->tuple[StrategyPlugin,...]:return tuple(self._items.values())
+ def enabled(self)->tuple[StrategyPlugin,...]:return tuple(sorted((x for k,x in self._items.items() if self._enabled[k]),key=lambda x:(getattr(x,'priority',100),x.strategy_id)))

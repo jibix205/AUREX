@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aurex-ai-trading-system"
+version = "0.1.0"
+description = "A modular, broker-agnostic algorithmic trading platform."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "certifi>=2025.10.5",
+  "google-genai>=1.52,<2.0",
+  "numpy>=2.0,<3.0",
+  "opencv-python-headless>=4.10,<5.0",
+  "Pillow>=11.0,<13.0",
+  "pydantic>=2.10,<3.0",
+  "pydantic-settings>=2.7,<3.0",
+  "tzdata>=2025.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3,<9.0",
+  "pytest-asyncio>=0.25,<1.0",
+  "ruff>=0.9,<1.0",
+  "mypy>=1.14,<2.0",
+]
+mt5 = ["MetaTrader5>=5.0.0"]
+
+[project.scripts]
+aurex = "aurex.main:main"
+
+[project.entry-points."aurex.strategies"]
+ema_trend = "aurex.strategies.entrypoints:EMATrendContinuationPlugin"
+ema_pullback_scalper = "aurex.strategies.entrypoints:EMAPullbackScalperPlugin"
+bos_market_structure = "aurex.strategies.entrypoints:BOSMarketStructurePlugin"
+liquidity_sweep = "aurex.strategies.entrypoints:LiquiditySweepStrategyPlugin"
+order_block = "aurex.strategies.entrypoints:OrderBlockStrategyPlugin"
+fair_value_gap = "aurex.strategies.entrypoints:FairValueGapStrategyPlugin"
+choch_continuation = "aurex.strategies.entrypoints:CHOCHContinuationPlugin"
+london_session_momentum = "aurex.strategies.entrypoints:LondonSessionMomentumPlugin"
+new_york_session_momentum = "aurex.strategies.entrypoints:NewYorkSessionMomentumPlugin"
+gold_trend = "aurex.strategies.entrypoints:GoldTrendStrategyPlugin"
+btc_momentum = "aurex.strategies.entrypoints:BTCMomentumStrategyPlugin"
+demo_opportunity_momentum = "aurex.strategies.entrypoints:DemoOpportunityMomentumStrategyPlugin"
+volatility_breakout = "aurex.strategies.entrypoints:VolatilityBreakoutStrategyPlugin"
+range_reversal = "aurex.strategies.entrypoints:RangeReversalStrategyPlugin"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"

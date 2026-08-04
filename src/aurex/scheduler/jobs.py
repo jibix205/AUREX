@@ -1,0 +1,1 @@
+CATEGORIES={'market_poll','market_structure','strategy_cycle','news_refresh','health_monitor','heartbeat','analytics_snapshot','dataset_generation','recovery_cycle','cleanup','daily_rollover','weekly_rollover','monthly_rollover'}

@@ -185,6 +185,14 @@ class TelegramBotTransport:
             raise TelegramTransportError("Telegram HTTP client does not support media uploads.")
         result = await sender(f"https://api.telegram.org/bot{token}/{method}", payload, field_name, path)
         if result.get("ok") is not True:
-            raise TelegramTransportError(str(result.get("description") or "Telegram media upload failed."))…18423 tokens truncated…tional_structure
-    assert result.entry_zone == (Decimal(1995), Decimal(2000))
-    assert result.execution_score > 0
+            raise TelegramTransportError(str(result.get("description") or "Telegram media upload failed."))
+        return result
+
+
+def _http_timeout(payload: Mapping[str, object]) -> float:
+    """Keep the client alive longer than Telegram's server-side long poll."""
+    try:
+        long_poll = float(payload.get("timeout", 0))
+    except (TypeError, ValueError):
+        long_poll = 0
+    return max(20.0, long_poll + 10.0)

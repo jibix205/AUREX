@@ -23,4 +23,15 @@ class RuntimeProfileStore:
   shutil.copyfile(source,self.path)
   profile=self.load();self._audit('rollback',version_id);return profile
  def audit_history(self):
-  audit=self.path.parent/'runtime_profile…29518 tokens truncated…dence/100),timestamp=datetime.now(UTC),timeframe='M5',entry_price=float(price),stop_loss=float(stop),take_profit=float(target),metadata={'risk_reward':str(self.configuration.reward_risk),'confidence_score':str(confidence),'atr':str(atr),'rsi':str(rsi),'spread':str(tick.spread),'ema20':str(e20),'ema50':str(e50),'ema200':str(e200),'session':'New York','new_york_open':str(session.new_york_open),'trend':trend})
+  audit=self.path.parent/'runtime_profile_audit.jsonl'
+  if not audit.exists():return ()
+  return tuple(json.loads(line) for line in audit.read_text(encoding='utf-8').splitlines() if line)
+ def _history_dir(self):return self.path.parent/'history'
+ def _archive(self,reason):
+  history=self._history_dir();history.mkdir(parents=True,exist_ok=True)
+  stamp=datetime.now(UTC).strftime('%Y%m%dT%H%M%S%fZ')
+  shutil.copyfile(self.path,history/f'{stamp}-{reason}.json')
+ def _audit(self,action,detail):
+  audit=self.path.parent/'runtime_profile_audit.jsonl'
+  payload={'timestamp':datetime.now(UTC).isoformat(),'action':action,'detail':detail}
+  with audit.open('a',encoding='utf-8') as file:file.write(json.dumps(payload,sort_keys=True)+'\n')

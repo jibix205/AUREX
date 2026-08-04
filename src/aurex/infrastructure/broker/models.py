@@ -64,5 +64,25 @@ class SymbolCapabilities(BaseModel):
     stops_level: int | None = Field(default=None, ge=0)
     freeze_level: int | None = Field(default=None, ge=0)
     margin_initial: Decimal | None = None
-    margin_…16117 tokens truncated…lth=health, activity=MarketActivity.ACTIVE if health is MarketHealth.HEALTHY else MarketActivity.QUIET,
-            data_age_seconds=age, reason="" if health is MarketHealth.HEALTHY else "tick_stale")
+    margin_maintenance: Decimal | None = None
+    swap_long: Decimal | None = None
+    swap_short: Decimal | None = None
+    commission: Decimal | None = None
+    execution_mode: str | None = None
+    trading_allowed: bool = False
+    sessions: list[TradingSession] = Field(default_factory=list)
+    continuous_market: bool = False
+
+
+class BrokerCapabilityReport(BaseModel):
+    """Complete discovered capability snapshot retained as operational knowledge."""
+
+    model_config = ConfigDict(frozen=True)
+    report_id: str
+    discovered_at: datetime
+    broker_name: str
+    broker_server: str
+    broker_version: str | None = None
+    connection: ConnectionDiagnostics
+    account: AccountCapabilities
+    symbols: list[SymbolCapabilities]

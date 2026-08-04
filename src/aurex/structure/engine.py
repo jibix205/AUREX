@@ -70,52 +70,72 @@ class MarketStructureEngine:
         prior = state.last_swing_high if swing.kind is SwingKind.HIGH else state.last_swing_low
         external = prior is None or (swing.kind is SwingKind.HIGH and swing.price > prior.price) or (swing.kind is SwingKind.LOW and swing.price < prior.price)
         label = self._label(swing, prior)
-        swing = swing.model_copy(update={"scope": SwingScope.EXTERNAL if external else SwingScope.INTERN…26626 tokens truncated…    lines = [f"<b>{html.escape(title)}</b>", ""]
-        for record in records[:8]: lines.append(f"<b>{html.escape(record.symbol)} | {html.escape(record.outcome.upper())}</b>\n{html.escape(record.strategy)} | Confidence {record.confidence:.0f}% | P/L {html.escape(str(record.profit))}")
-        return "\n\n".join(lines)
+        swing = swing.model_copy(update={"scope": SwingScope.EXTERNAL if external else SwingScope.INTERNAL, "label": label})
+        highs = state.external_swings if swing.scope is SwingScope.EXTERNAL else state.internal_swings
+        updated = state.model_copy(update={
+            "last_swing_high": swing if swing.kind is SwingKind.HIGH else state.last_swing_high,
+            "last_swing_low": swing if swing.kind is SwingKind.LOW else state.last_swing_low,
+            "external_swings": (highs + (swing,))[-20:] if swing.scope is SwingScope.EXTERNAL else state.external_swings,
+            "internal_swings": (highs + (swing,))[-20:] if swing.scope is SwingScope.INTERNAL else state.internal_swings,
+            "updated_at": candle.open_time,
+        })
+        liquidity = self._liquidity(state, swing)
+        updated = updated.model_copy(update={"liquidity": liquidity, "trend": self._trend(updated), "confidence": self._confidence(updated)})
+        self._metrics.increment("structure.liquidity_updates")
+        await self._publish(EventType.LIQUIDITY_UPDATED, candle, account_id, {"swing": swing.model_dump(mode="json"), "liquidity": [x.model_dump(mode="json") for x in liquidity]})
+        if updated.trend is not state.trend:
+            self._metrics.increment("structure.trend_transitions")
+            await self._publish(EventType.STRUCTURE_CHANGED, candle, account_id, {"prior_trend": state.trend, "trend": updated.trend})
+        return updated
+
+    async def _apply_breaks_and_range(self, state: StructureState, candle: Candle, account_id: str | None) -> StructureState:
+        break_type: EventType | None = None
+        if state.last_swing_high and candle.close > state.last_swing_high.price:
+            break_type = EventType.CHOCH_DETECTED if state.trend is TrendState.BEARISH else EventType.BOS_DETECTED
+        elif state.last_swing_low and candle.close < state.last_swing_low.price:
+            break_type = EventType.CHOCH_DETECTED if state.trend is TrendState.BULLISH else EventType.BOS_DETECTED
+        if break_type:
+            self._metrics.increment("structure.choch_detections" if break_type is EventType.CHOCH_DETECTED else "structure.bos_detections")
+            await self._publish(break_type, candle, account_id, {"close": str(candle.close), "trend": state.trend})
+        high, low = state.last_swing_high, state.last_swing_low
+        if high and low:
+            top, bottom = max(high.price, low.price), min(high.price, low.price)
+            eq = (top + bottom) / Decimal("2")
+            zone = "premium" if candle.close > eq else "discount" if candle.close < eq else "equilibrium"
+            return state.model_copy(update={"dealing_range_high": top, "dealing_range_low": bottom, "equilibrium": eq, "price_zone": zone, "updated_at": candle.open_time})
+        return state.model_copy(update={"updated_at": candle.open_time})
+
+    def _liquidity(self, state: StructureState, swing: Swing) -> tuple[LiquidityArea, ...]:
+        items = list(state.liquidity)
+        items.append(LiquidityArea(kind=f"{swing.scope}_swing_{swing.kind}", price=swing.price, timestamp=swing.timestamp, scope=swing.scope))
+        prior = state.last_swing_high if swing.kind is SwingKind.HIGH else state.last_swing_low
+        if prior and prior.timestamp != swing.timestamp and abs(prior.price - swing.price) <= self._tolerance:
+            items.append(LiquidityArea(kind="equal_high" if swing.kind is SwingKind.HIGH else "equal_low", price=swing.price, timestamp=swing.timestamp, scope=swing.scope))
+        return tuple(items[-40:])
 
     @staticmethod
-    def _report(report, title):
-        if report is None: return UNAVAILABLE
-        return AurexResponseComposer.mapping(title, {"Period": report.period.title(), "Trades": report.trades, "Wins": report.wins, "Losses": report.losses, "Net P/L": report.net_profit, "Win Rate": f"{report.win_rate:.1%}", "Maximum Drawdown": report.maximum_drawdown})
+    def _label(swing: Swing, prior: Swing | None) -> str:
+        if prior is None:
+            return "swing_high" if swing.kind is SwingKind.HIGH else "swing_low"
+        if swing.kind is SwingKind.HIGH:
+            return "higher_high" if swing.price > prior.price else "lower_high"
+        return "higher_low" if swing.price > prior.price else "lower_low"
 
     @staticmethod
-    def _summary(records):
-        if not records: return "No completed evidence"
-        completed = [x for x in records if x.outcome != "open"]
-        return f"{len(completed)} trades | P/L {sum((x.profit for x in completed), start=0)}"
+    def _trend(state: StructureState) -> TrendState:
+        highs, lows = state.last_swing_high, state.last_swing_low
+        if not highs or not lows:
+            return TrendState.NEUTRAL
+        if highs.label == "higher_high" and lows.label == "higher_low":
+            return TrendState.BULLISH
+        if highs.label == "lower_high" and lows.label == "lower_low":
+            return TrendState.BEARISH
+        return TrendState.TRANSITION
 
     @staticmethod
-    def _crypto(result):
-        values = (
-            ("Market", f"{result.symbol} ({result.broker_symbol}) {result.timeframe.value}"),
-            ("Quote time", result.observed_at.strftime("%Y-%m-%d %H:%M:%S UTC")),
-            ("Bid / Ask", f"{result.bid} / {result.ask}"),
-            ("Mid price", result.mid),
-            ("Spread", result.spread),
-            ("Trend", result.trend.title()),
-            ("Confluence", f"{result.confluence.title()} ({result.confluence_score:.0%})"),
-            ("Support / Resistance", f"{result.support or '-'} / {result.resistance or '-'}"),
-            ("ATR / RSI", f"{result.atr or '-'} / {f'{result.rsi:.1f}' if result.rsi is not None else '-'}"),
-            ("EMA 20 / 50", f"{result.ema_fast or '-'} / {result.ema_slow or '-'}"),
-        )
-        lines = ["<b>AUREX | Crypto Analyzer</b>", ""]
-        lines.extend(
-            f"<b>{html.escape(label)}:</b> {html.escape(str(value))}" for label, value in values
-        )
-        lines.extend(("", "<b>Multi-timeframe structure</b>"))
-        lines.extend(f"- {html.escape(item)}" for item in result.timeframe_trends or ("Unavailable",))
-        lines.extend(("", "<b>Detected structure</b>"))
-        lines.append(html.escape(", ".join(result.signals) or "No confirmed trigger"))
-        lines.extend(("", "<b>Strategy engine votes</b>"))
-        lines.extend(f"- {html.escape(item)}" for item in result.strategy_votes or ("No strategy proposal",))
-        lines.extend(("", "<i>Price is the current MT5 broker quote, not a Gemini estimate.</i>"))
-        return "\n".join(lines)
+    def _confidence(state: StructureState) -> float:
+        return min(1.0, (len(state.internal_swings) + len(state.external_swings)) / 10)
 
-
-def normalize(text: str) -> str:
-    return re.sub(r"[^a-z0-9#]+", " ", text.lower()).strip()
-
-
-def word_match(text: str, phrase: str) -> bool:
-    return re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", text) is not None
+    async def _publish(self, event_type: EventType, candle: Candle, account_id: str | None, payload: dict[str, object]) -> None:
+        await self._events.publish(DomainEvent(event_id=new_correlation_id(), event_type=event_type, occurred_at=candle.open_time,
+            correlation_id=new_correlation_id(), account_id=account_id, payload={"symbol": candle.symbol, "timeframe": candle.timeframe.value, **payload}))
