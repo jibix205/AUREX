@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+config/local.json
+config/history/
+config/runtime_profile.json
+config/runtime_profile_audit.jsonl
+config/profiles/live.json
+
+# Runtime data
+data/**
+!data/**/.gitkeep
+logs/**
+!logs/**/.gitkeep
+screenshots/**/*
+!screenshots/**/.gitkeep
+
+# Generated packages and local trading experiments
+dist/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+/mt5/
+/AUREX_Gold_M1_Scalper.txt
+/AUREX_M1_Scalper_FixedLot_005_v230.txt
+/AUREX_XAU_M1_Institutional_Manager.txt
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
