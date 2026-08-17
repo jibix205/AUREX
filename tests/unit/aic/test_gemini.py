@@ -1,11 +1,16 @@
 import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from google.genai.errors import ClientError, ServerError
 
 from aurex.aic.gemini import (
     AurexGenerativeIntelligence,
     ConfidenceLevel,
     GeminiIntelligenceProvider,
+    IntelligenceRequest,
     IntelligenceResult,
 )
 
@@ -44,6 +49,23 @@ class Provider:
         return self.result
 
 
+class GeminiModels:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    async def generate_content(self, *, model, contents, config):
+        self.calls.append((model, contents, config))
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return SimpleNamespace(text=response)
+
+
+def fake_client(models):
+    return SimpleNamespace(aio=SimpleNamespace(models=models))
+
+
 def test_gemini_parser_enforces_confidence_thresholds():
     result = GeminiIntelligenceProvider._parse(
         '{"answer":"Visible uptrend.","confidence":"High","confidence_score":72,'
@@ -71,6 +93,42 @@ def test_gemini_control_parser_builds_only_allowlisted_commands():
         '{"action":"set_risk","risk_percent":"1.5","confidence_score":96}'
     )
     assert risk is not None and risk.command == "set risk per trade to 1.5%"
+
+
+def test_gemini_uses_stable_fallback_after_retryable_server_error():
+    async def run():
+        models = GeminiModels([
+            ServerError(503, {"error": {"status": "UNAVAILABLE", "message": "busy"}}),
+            (
+                '{"answer":"Visible pullback.","confidence":"Medium","confidence_score":68,'
+                '"grounded":true,"topic":"chart","category":"analysis","outcome":"answered",'
+                '"tags":["chart"],"related_module":"aic"}'
+            ),
+        ])
+        provider = GeminiIntelligenceProvider("test", client=fake_client(models))
+
+        result = await provider.generate(IntelligenceRequest(question="Analyze this chart"))
+
+        assert result.answer == "Visible pullback."
+        assert [call[0] for call in models.calls] == ["gemini-3.6-flash", "gemini-3.5-flash"]
+        assert models.calls[0][2].temperature is None
+
+    asyncio.run(run())
+
+
+def test_gemini_does_not_fallback_on_non_retryable_client_error():
+    async def run():
+        models = GeminiModels([
+            ClientError(403, {"error": {"status": "PERMISSION_DENIED", "message": "denied"}})
+        ])
+        provider = GeminiIntelligenceProvider("test", client=fake_client(models))
+
+        with pytest.raises(ClientError):
+            await provider.generate(IntelligenceRequest(question="Analyze this chart"))
+
+        assert [call[0] for call in models.calls] == ["gemini-3.6-flash"]
+
+    asyncio.run(run())
 
 
 def test_retrieval_precedes_provider_and_grounded_high_result_is_reused(tmp_path: Path):

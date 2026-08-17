@@ -33,8 +33,19 @@ class MarketCache:
     def current_candle(self, symbol: str, timeframe: Timeframe) -> Candle | None:
         return self._current.get((symbol, timeframe))
 
-    def append_closed_candle(self, candle: Candle) -> None:
-        self._history[(candle.symbol, candle.timeframe)].append(candle)
+    def append_closed_candle(self, candle: Candle) -> bool:
+        """Append one completed candle while preserving ordered, unique history."""
+        history = self._history[(candle.symbol, candle.timeframe)]
+        if history:
+            if candle.open_time < history[-1].open_time:
+                return False
+            if candle.open_time == history[-1].open_time:
+                if candle == history[-1]:
+                    return False
+                history[-1] = candle
+                return False
+        history.append(candle)
+        return True
 
     def candles(self, symbol: str, timeframe: Timeframe, limit: int | None = None) -> tuple[Candle, ...]:
         values = tuple(self._history[(symbol, timeframe)])

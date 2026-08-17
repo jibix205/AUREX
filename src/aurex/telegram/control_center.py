@@ -212,6 +212,15 @@ class TelegramControlCenter:
             response = await self.assistant.respond(chat_id, phrase, authorized_admin=True)
             message, menu = response.text, response.markup or main_menu()
             media = response.media
+        elif root == "close_pos" and self.assistant and len(parts) >= 2:
+            ticket = parts[1]
+            response = await self.assistant.stage_close_ticket(chat_id, ticket, authorized_admin=True)
+            message, menu = response.text, response.markup or main_menu()
+            media = response.media
+        elif root == "close_all_pos" and self.assistant:
+            response = await self.assistant.respond(chat_id, "close all positions", authorized_admin=True)
+            message, menu = response.text, response.markup or main_menu()
+            media = response.media
         elif root == "mt5":
             message = (await self.dashboards.page(root)).render()
             menu = mt5_menu()

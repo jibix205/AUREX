@@ -1,3 +1,4 @@
+from aurex.strategy_performance.circuit_breaker import StrategyLossCircuitBreaker
 from aurex.strategy_performance.models import TradeOutcome,StrategyPerformanceSnapshot
 from aurex.strategy_performance.repository import StrategyPerformanceRepository
 from aurex.strategy_performance.service import StrategyPerformanceService

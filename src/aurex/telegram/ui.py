@@ -153,3 +153,18 @@ def assistant_menu(*actions: tuple[str, str]) -> Mapping[str, object]:
     rows = [list(actions[index : index + 2]) for index in range(0, len(actions), 2)]
     rows.append([("Control Center", "dashboard")])
     return _keyboard(rows)
+
+
+def position_menu(positions: Iterable[Mapping[str, object]]) -> Mapping[str, object]:
+    """Inline keyboard listing every actively trading position with a Close button."""
+    rows = []
+    for position in positions:
+        ticket = position.get("ticket") or position.get("position_id")
+        if not ticket:
+            continue
+        symbol = position.get("symbol") or "Unknown"
+        rows.append(((f"Close {symbol} #{ticket}", f"close_pos:{ticket}"),))
+    if rows:
+        rows.append((("Close All Positions", "close_all_pos"),))
+    rows.append((("Refresh", "positions"), ("Back", "back"), ("Home", "dashboard")))
+    return _keyboard(rows)

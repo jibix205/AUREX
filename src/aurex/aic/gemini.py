@@ -64,17 +64,23 @@ class GeminiIntelligenceProvider:
     """Official Google Gen AI SDK adapter; no AUREX authority is exposed as a tool."""
 
     DEFAULT_MODEL = "gemini-3.6-flash"
+    FALLBACK_MODELS = ("gemini-3.5-flash",)
+    RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
     def __init__(
         self,
         api_key: str | None,
         *,
         model: str = DEFAULT_MODEL,
+        fallback_models: tuple[str, ...] | None = None,
         client: Any | None = None,
         logger: logging.Logger | None = None,
     ) -> None:
         self._api_key = (api_key or "").strip()
         self.model = model
+        self.fallback_models = tuple(
+            item for item in (fallback_models or self.FALLBACK_MODELS) if item != model
+        )
         self._client = client
         self._logger = logger or logging.getLogger("aurex.aic.gemini")
 
@@ -95,16 +101,12 @@ class GeminiIntelligenceProvider:
                 )
             )
         config = types.GenerateContentConfig(
-            temperature=0.2,
             max_output_tokens=2048,
             response_mime_type="application/json",
+            response_json_schema=_INTELLIGENCE_RESPONSE_SCHEMA,
             system_instruction=_SYSTEM_INSTRUCTION,
         )
-        response = await client.aio.models.generate_content(
-            model=self.model,
-            contents=contents,
-            config=config,
-        )
+        response = await self._generate_content(client, contents, config)
         return self._parse(str(getattr(response, "text", "") or ""))
 
     async def plan_control(self, question: str, context: str = "") -> ControlDirective | None:
@@ -113,21 +115,48 @@ class GeminiIntelligenceProvider:
             return None
         client, types = self._resolve_client()
         config = types.GenerateContentConfig(
-            temperature=0,
             max_output_tokens=1024,
             response_mime_type="application/json",
             response_json_schema=_CONTROL_RESPONSE_SCHEMA,
             system_instruction=_CONTROL_SYSTEM_INSTRUCTION,
         )
-        response = await client.aio.models.generate_content(
-            model=self.model,
-            contents=(
+        response = await self._generate_content(
+            client,
+            (
                 f"CONVERSATION CONTEXT\n{context[:2000] or 'No prior context.'}\n\n"
                 f"OPERATOR REQUEST\n{question.strip()}"
             ),
-            config=config,
+            config,
         )
         return self._parse_control(str(getattr(response, "text", "") or ""))
+
+    async def _generate_content(self, client: Any, contents: Any, config: Any) -> Any:
+        models = (self.model, *self.fallback_models)
+        for index, model in enumerate(models):
+            try:
+                response = await client.aio.models.generate_content(
+                    model=model,
+                    contents=contents,
+                    config=config,
+                )
+                if index:
+                    self._logger.warning(
+                        "Gemini request recovered with fallback model=%s primary=%s",
+                        model,
+                        self.model,
+                    )
+                return response
+            except Exception as error:
+                status = self.error_status(error)
+                if index == len(models) - 1 or not self._is_retryable(error, status):
+                    raise
+                self._logger.warning(
+                    "Gemini model=%s returned retryable status=%s; trying fallback model=%s",
+                    model,
+                    status or type(error).__name__,
+                    models[index + 1],
+                )
+        raise RuntimeError("Gemini model selection failed.")
 
     def _resolve_client(self):
         try:
@@ -135,7 +164,46 @@ class GeminiIntelligenceProvider:
             from google.genai import types
         except ImportError as error:
             raise RuntimeError("The official google-genai package is unavailable.") from error
-        return self._client or genai.Client(api_key=self._api_key), types
+        if self._client is None:
+            self._client = genai.Client(
+                api_key=self._api_key,
+                http_options=types.HttpOptions(
+                    api_version="v1",
+                    timeout=60_000,
+                    retry_options=types.HttpRetryOptions(
+                        attempts=2,
+                        initial_delay=0.5,
+                        max_delay=2.0,
+                        exp_base=2.0,
+                        jitter=0.25,
+                        http_status_codes=sorted(self.RETRYABLE_STATUS_CODES),
+                    ),
+                ),
+            )
+        return self._client, types
+
+    @staticmethod
+    def error_status(error: Exception) -> int | None:
+        value = getattr(error, "code", None)
+        if value is None:
+            value = getattr(error, "status_code", None)
+        try:
+            return int(value) if value is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    @classmethod
+    def _is_retryable(cls, error: Exception, status: int | None = None) -> bool:
+        if status in cls.RETRYABLE_STATUS_CODES:
+            return True
+        return type(error).__name__ in {
+            "ConnectError",
+            "ConnectTimeout",
+            "ReadError",
+            "ReadTimeout",
+            "ServerError",
+            "TimeoutException",
+        }
 
     @staticmethod
     def _prompt(request: IntelligenceRequest) -> str:
@@ -310,12 +378,15 @@ class AurexGenerativeIntelligence:
                 self._store_validated(key, question, result, image_path is not None)
             return self._card(result, source="Gemini + AUREX evidence")
         except Exception as error:  # noqa: BLE001 - provider failures must not affect AUREX
-            self.logger.warning("Generative intelligence request failed: %s", type(error).__name__)
-            return (
-                "<b>AUREX | Intelligence temporarily unavailable</b>\n\n"
-                "The AI provider could not complete this request. AUREX trading, MT5, risk, and "
-                "monitoring services were not interrupted."
+            status = GeminiIntelligenceProvider.error_status(error)
+            provider_status = str(getattr(error, "status", "") or "unknown")
+            self.logger.warning(
+                "Generative intelligence request failed: type=%s status=%s provider_status=%s",
+                type(error).__name__,
+                status or "unknown",
+                provider_status,
             )
+            return self._failure_card(status)
 
     async def plan_control(self, question: str, context: str = "") -> ControlDirective | None:
         """Ask the configured provider for a constrained directive; failures remain non-fatal."""
@@ -496,6 +567,36 @@ class AurexGenerativeIntelligence:
             "AUREX risk controls remain authoritative.</i>"
         )
 
+    @staticmethod
+    def _failure_card(status: int | None) -> str:
+        if status in {401, 403}:
+            detail = (
+                "Google Gemini rejected the configured credentials. Check the Gemini key and its "
+                "API permissions, then restart AUREX."
+            )
+        elif status == 429:
+            detail = (
+                "Google Gemini is rate-limited after automatic retries. Wait briefly, then send "
+                "the chart again."
+            )
+        elif status in GeminiIntelligenceProvider.RETRYABLE_STATUS_CODES or (
+            status is not None and status >= 500
+        ):
+            detail = (
+                "Google Gemini remained temporarily unavailable after automatic retry and model "
+                "fallback. Send the chart again in a moment."
+            )
+        else:
+            detail = (
+                "Google Gemini could not complete this analysis. Send the chart again as a clear "
+                "JPEG or PNG with the market and timeframe in the caption."
+            )
+        return (
+            "<b>AUREX | Intelligence temporarily unavailable</b>\n\n"
+            f"{detail}\n\n"
+            "AUREX trading, MT5, risk, and monitoring services were not interrupted."
+        )
+
 
 _SYSTEM_INSTRUCTION = """You are the read-only intelligence layer for AUREX, an algorithmic trading system.
 Use AUREX evidence before general reasoning. For chart images, analyze visible market structure, trend,
@@ -505,6 +606,34 @@ positions, market data, or news. State when a label or price is unreadable. Expl
 invalid. Never promise profit or guarantee an outcome. Never issue or execute orders, change risk, reveal
 secrets, or override AUREX strategies, risk rules, permissions, or broker decisions. Low confidence requires
 a clarification request. Return concise professional plain text inside the requested JSON structure."""
+
+
+_INTELLIGENCE_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "answer": {"type": "string"},
+        "confidence": {"type": "string", "enum": ["High", "Medium", "Low"]},
+        "confidence_score": {"type": "number", "minimum": 0, "maximum": 100},
+        "grounded": {"type": "boolean"},
+        "topic": {"type": "string"},
+        "category": {"type": "string"},
+        "outcome": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
+        "related_module": {"type": "string"},
+    },
+    "required": [
+        "answer",
+        "confidence",
+        "confidence_score",
+        "grounded",
+        "topic",
+        "category",
+        "outcome",
+        "tags",
+        "related_module",
+    ],
+    "additionalProperties": False,
+}
 
 
 _CONTROL_SYSTEM_INSTRUCTION = """You translate an authorized operator's natural language into one constrained

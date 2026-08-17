@@ -26,6 +26,7 @@ screenshots/**/*
 !screenshots/**/.gitkeep
 
 # Generated packages and local trading experiments
+build/
 dist/
 *.db
 *.db-shm
@@ -37,6 +38,7 @@ dist/
 /AUREX_Gold_M1_Scalper.txt
 /AUREX_M1_Scalper_FixedLot_005_v230.txt
 /AUREX_XAU_M1_Institutional_Manager.txt
+/tmp_*_output.txt
 
 # IDE / OS
 .vscode/

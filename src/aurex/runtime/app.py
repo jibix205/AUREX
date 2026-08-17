@@ -38,6 +38,7 @@ from aurex.risk import RiskRequest
 from aurex.runtime.account_snapshot_provider import AccountRiskReadiness
 from aurex.runtime.bootstrap import RuntimeBootstrap, RuntimeDependencies
 from aurex.runtime.env import EnvSecretProvider, env_list
+from aurex.runtime.handlers import StructureUpdateHandler
 from aurex.runtime.lifecycle import RuntimeLifecycle
 from aurex.runtime.plugins import PluginDiscoveryService, RuntimeStrategyConfiguration
 from aurex.runtime.profile import load_runtime_profile
@@ -54,6 +55,7 @@ from aurex.strategy_coordinator import StrategyCoordinator
 from aurex.strategy_data import StrategyMarketDataProvider
 from aurex.strategy_data.indicators import IndicatorCalculator
 from aurex.strategy_data.session.provider import SessionCalendar, StrategySessionProvider
+from aurex.strategy_performance import StrategyLossCircuitBreaker
 from aurex.telegram.dashboard_manager import PersistentDashboardManager
 from aurex.telegram.price_alerts import TelegramPriceAlertService
 from aurex.telegram.state import TelegramStateRepository
@@ -88,6 +90,7 @@ async def run() -> None:
         await lifecycle.startup(start_scheduler=False)
         plugin_registry = None
         market_adapter = None
+        strategy_guard = None
         try:
             profile = load_runtime_profile(root / "config" / "runtime_profile.json")
             profile = _profile_with_env_notifications(profile, env)
@@ -121,6 +124,15 @@ async def run() -> None:
                 return _profile_with_env_notifications(load_runtime_profile(root / "config" / "runtime_profile.json"), env)
             except Exception:
                 return profile
+        if profile is not None:
+            strategy_guard = StrategyLossCircuitBreaker(
+                container.knowledge,
+                profile.account_id,
+                loss_limit=profile.strategy_loss_limit,
+                pause_duration=timedelta(minutes=profile.strategy_pause_minutes),
+                logger=logger,
+            )
+            strategy_guard.refresh()
         async def account_type():
             report = await container.broker.inspect_capabilities()
             return report.account.account_type or "unknown"
@@ -177,7 +189,9 @@ async def run() -> None:
             runtime_status=lambda: _runtime_status_snapshot(readiness, current_profile()),
             broker_status=lambda: _broker_status_snapshot(container),
             scheduler_status=lambda: {"state": str(getattr(container.scheduler, "_state", "unknown"))},
-            strategies_status=lambda: _strategies_status_snapshot(current_profile()),
+            strategies_status=lambda: _strategies_status_snapshot(
+                current_profile(), strategy_guard
+            ),
             symbols_status=lambda: _symbols_status_snapshot(current_profile()),
             risk_status=lambda: _risk_status_snapshot(current_profile()),
             news_status=lambda: _news_status_snapshot(current_profile()),
@@ -220,7 +234,13 @@ async def run() -> None:
         if telegram_poller is not None:
             telegram_task = asyncio.create_task(telegram_poller.run())
         if readiness.pipeline_allowed and profile is not None and plugin_registry is not None:
-            container.trading_pipeline = _compose_trading_pipeline(current_profile, container, plugin_registry, account_risk)
+            container.trading_pipeline = _compose_trading_pipeline(
+                current_profile,
+                container,
+                plugin_registry,
+                account_risk,
+                strategy_guard,
+            )
         if readiness.pipeline_allowed and profile is not None and market_adapter is not None:
             await container.scheduler.register(
                 SchedulerJob(
@@ -234,6 +254,45 @@ async def run() -> None:
                 ),
                 _market_refresh_handler(
                     container, market_adapter, profile, logger
+                ),
+            )
+            strategy_timeframes = tuple(
+                dict.fromkeys(
+                    (
+                        *profile.enabled_timeframes,
+                        Timeframe.M1,
+                        Timeframe.M5,
+                        Timeframe.M15,
+                        Timeframe.H1,
+                        Timeframe.H4,
+                        Timeframe.D1,
+                    )
+                )
+            )
+            historical_timeframes = tuple(
+                timeframe
+                for timeframe in strategy_timeframes
+                if timeframe not in {Timeframe.M1, Timeframe.M5}
+            )
+            await container.scheduler.register(
+                SchedulerJob(
+                    job_id="strategy_market_sync",
+                    job_name="Strategy Market Synchronization",
+                    category="market_data",
+                    priority=SchedulerPriority.HIGH,
+                    interval=timedelta(seconds=profile.structure_update_interval),
+                    timeout_seconds=10,
+                    retry_limit=1,
+                ),
+                StructureUpdateHandler(
+                    container.market_cache,
+                    container.structure,
+                    profile.enabled_symbols,
+                    strategy_timeframes,
+                    profile.account_id,
+                    adapter=market_adapter,
+                    historical_timeframes=historical_timeframes,
+                    historical_refresh_seconds=15.0,
                 ),
             )
         # Monitoring scheduler starts regardless; strategy handlers are registered only by
@@ -412,14 +471,23 @@ async def _broker_status_snapshot(container):
     }
 
 
-def _strategies_status_snapshot(profile):
+def _strategies_status_snapshot(profile, strategy_guard=None):
     if profile is None:
         return {"Status": "Profile unavailable"}
     enabled = tuple(profile.enabled_strategy_plugins)
+    paused = strategy_guard.paused_strategies() if strategy_guard is not None else ()
+    paused_text = ", ".join(
+        f"{item['strategy_id']} ({item['remaining_minutes']}m)" for item in paused
+    ) or "None"
     return {
         "Enabled": len(enabled),
         "Disabled": len(profile.disabled_strategies),
         "Maximum": "Unlimited" if profile.maximum_enabled_strategies == 0 else profile.maximum_enabled_strategies,
+        "Temporary Pause Rule": (
+            f"{profile.strategy_loss_limit} consecutive losses / "
+            f"{profile.strategy_pause_minutes} minutes"
+        ),
+        "Temporarily Paused": paused_text,
         "Active Set": ", ".join(enabled[:6]) + ("..." if len(enabled) > 6 else ""),
     }
 
@@ -635,9 +703,10 @@ async def _seed_market_state(profile, container):
         seed_timeframes = tuple(dict.fromkeys((*profile.enabled_timeframes, Timeframe.M15, Timeframe.H1, Timeframe.H4, Timeframe.D1)))
         for timeframe in seed_timeframes:
             candles = await adapter.historical_candles(symbol, timeframe, 230)
-            for candle in candles:
+            closed_candles = candles[:-1]
+            for candle in closed_candles:
                 container.market_cache.append_closed_candle(candle)
-            for candle in candles[-10:]:
+            for candle in closed_candles[-10:]:
                 try:
                     await container.structure.process(candle, profile.account_id)
                 except ValueError:
@@ -653,7 +722,7 @@ def _market_refresh_handler(container, adapter, profile, logger):
         accepted = await container.market.poll_with_recovery(
             adapter, profile.enabled_symbols, profile.account_id
         )
-        if not reported_ready:
+        if not reported_ready and accepted > 0:
             logger.info(
                 "Live market refresh active: %d/%d quote(s) accepted.",
                 accepted,
@@ -664,7 +733,13 @@ def _market_refresh_handler(container, adapter, profile, logger):
     return refresh
 
 
-def _compose_trading_pipeline(profile_provider, container, plugin_registry, account_risk):
+def _compose_trading_pipeline(
+    profile_provider,
+    container,
+    plugin_registry,
+    account_risk,
+    strategy_guard=None,
+):
     profile = profile_provider() if callable(profile_provider) else profile_provider
     market_status = lambda symbol: _market_snapshot(symbol, container)
     data = StrategyMarketDataProvider(
@@ -703,11 +778,20 @@ def _compose_trading_pipeline(profile_provider, container, plugin_registry, acco
     async def risk_request_factory(proposal, decision, context):
         current = profile_provider() if callable(profile_provider) else profile
         await account_risk.refresh(current.account_id)
+        # For limit entries, validate SL/TP against the limit price (actual entry),
+        # not the current market price. This prevents false "Invalid stops" rejections.
+        entry_type = str(proposal.metadata.get("entry_type", "market"))
+        limit_price = proposal.metadata.get("limit_price")
+        risk_entry = (
+            Decimal(str(limit_price))
+            if entry_type == "limit" and limit_price and Decimal(str(limit_price)) > 0
+            else Decimal(str(proposal.entry_price))
+        )
         return (
             RiskRequest(
                 proposal=proposal,
                 timeframe=Timeframe(str(context["timeframe"])),
-                entry_price=Decimal(str(proposal.entry_price)),
+                entry_price=risk_entry,
                 stop_loss=Decimal(str(proposal.stop_loss)),
                 take_profit=Decimal(str(proposal.take_profit)),
                 ai_decision=decision,
@@ -723,6 +807,15 @@ def _compose_trading_pipeline(profile_provider, container, plugin_registry, acco
     def execution_request_factory(proposal, decision, risk_decision, context):
         current = profile_provider() if callable(profile_provider) else profile
         request_correlation = proposal.correlation_id or new_correlation_id()
+        direction = str(proposal.direction).upper()
+        entry_type = str(proposal.metadata.get("entry_type", "market"))
+        is_limit = entry_type == "limit"
+        order_type = (
+            OrderType.BUY_LIMIT if direction == "BUY" else OrderType.SELL_LIMIT
+            if is_limit else OrderType.BUY if direction == "BUY" else OrderType.SELL
+        )
+        limit_price = proposal.metadata.get("limit_price")
+        requested = Decimal(str(limit_price)) if is_limit and limit_price and Decimal(str(limit_price)) > 0 else Decimal(str(proposal.entry_price))
         return ExecutionRequest(
             request_id=request_correlation,
             account_id=current.account_id,
@@ -731,16 +824,28 @@ def _compose_trading_pipeline(profile_provider, container, plugin_registry, acco
             risk_decision=risk_decision,
             symbol=context["symbol"],
             market=context["market"],
-            order_type=OrderType.BUY if proposal.direction.upper() == "BUY" else OrderType.SELL,
-            requested_price=Decimal(str(proposal.entry_price)),
+            order_type=order_type,
+            requested_price=requested,
             correlation_id=request_correlation,
         )
 
     return RuntimeTradingPipeline(
         plugin_registry,
-        StrategyCoordinator(),
+        StrategyCoordinator(
+            profile.strategy_priority_overrides,
+            max_per_symbol=profile.risk_policy.max_positions_per_symbol,
+            metrics=container.metrics,
+        ),
         NewsFilter(type("NewsProvider", (), {"events": lambda self: ()})(), NewsFilterConfiguration()),
-        AdaptiveEngine(AdaptiveHistory(), AdaptiveConfiguration(minimum_confidence=0.1), None, container.metrics),
+        AdaptiveEngine(
+            AdaptiveHistory(),
+            AdaptiveConfiguration(
+                minimum_confidence=0.1,
+                maximum_simultaneous_accepted_proposals=profile.risk_policy.max_positions,
+            ),
+            None,
+            container.metrics,
+        ),
         container.ai,
         container.risk,
         container.execution,
@@ -749,6 +854,7 @@ def _compose_trading_pipeline(profile_provider, container, plugin_registry, acco
         execution_request_factory,
         container.events,
         container.metrics,
+        strategy_guard=strategy_guard,
     )
 
 

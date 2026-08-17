@@ -1,10 +1,12 @@
 """Strict, additive runtime profile validation for live handler registration."""
 import json
 from pathlib import Path
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
 from aurex.market.models import Timeframe
-from aurex.risk import RiskPolicy
 from aurex.notifications import NotificationConfiguration
+from aurex.risk import RiskPolicy
 
 
 class RuntimeProfileConfiguration(BaseModel):
@@ -22,6 +24,8 @@ class RuntimeProfileConfiguration(BaseModel):
     strategy_priority_overrides: dict[str, int] = Field(default_factory=dict)
     maximum_enabled_strategies: int = 0
     default_strategy_state: bool = False
+    strategy_loss_limit: int = Field(default=3, ge=1)
+    strategy_pause_minutes: int = Field(default=30, ge=1)
     risk_policy: RiskPolicy
     trading_schedule: dict[str, object]
     news_filter: dict[str, object]

@@ -24,6 +24,7 @@ from aurex.telegram.ui import (
     confirmation_menu,
     main_menu,
     portfolio_menu,
+    position_menu,
     reports_menu,
     settings_menu,
     trading_menu,
@@ -570,7 +571,11 @@ class AurexConversationAssistant:
             return AssistantResponse(self.composer.mapping("AUREX | MT5 Account", await self.services.snapshot("mt5")), intent, markup=main_menu())
         if intent in {"positions", "orders"}:
             items = await (self.services.positions() if intent == "positions" else self.services.orders())
-            return AssistantResponse(self._items(intent.title(), items), intent, markup=assistant_menu(("Trading", "menu:trading")))
+            if intent == "positions" and items:
+                markup = position_menu(items)
+            else:
+                markup = assistant_menu(("Trading", "menu:trading"))
+            return AssistantResponse(self._items(intent.title(), items), intent, markup=markup)
         if intent == "today_trades":
             records = tuple(
                 item
@@ -792,6 +797,69 @@ class AurexConversationAssistant:
         state.context["pending_action"] = json.dumps(pending); self.states.save(state)
         summary = "\n".join(details) if details else "This changes runtime state."
         return AssistantResponse(f"<b>Confirm {html.escape(action.replace('_', ' ').title())}</b>\n\n{summary}\n\nNothing has been executed yet.", action, markup=confirmation_menu(action))
+
+    async def stage_close_ticket(self, chat_id: str, ticket: str, *, authorized_admin: bool = False) -> AssistantResponse:
+            """Stage a confirmed close for one exact position ticket from the inline position menu."""
+            action = "close"
+            if not authorized_admin:
+                return AssistantResponse(
+                    "<b>Authorization required</b>\n\nThis action is restricted to an authorized administrator.",
+                    action,
+                    markup=main_menu(),
+                )
+            if not ticket:
+                return AssistantResponse(
+                    "<b>No position selected</b>\n\nNo position ticket was provided.",
+                    action,
+                    markup=assistant_menu(("Open Positions", "positions")),
+                )
+            positions = await self.services.positions() or []
+            ticket_value = str(ticket)
+            matching = [
+                item
+                for item in positions
+                if str(item.get("ticket") or item.get("position_id")) == ticket_value
+            ]
+            if len(matching) != 1:
+                return AssistantResponse(
+                    "<b>Position not found</b>\n\nThat position is no longer open or is not on the configured account.",
+                    action,
+                    markup=assistant_menu(("Open Positions", "positions")),
+                )
+            position = matching[0]
+            state = self.states.get(chat_id)
+            profile = self.services.profile_provider() if self.services.profile_provider else None
+            live = bool(profile and profile.runtime_mode == "live")
+            payload = {
+                "ticket": ticket_value,
+                "volume": str(position.get("volume") or ""),
+                "entry": str(position.get("price_open") or ""),
+                "sl": str(position.get("sl") or ""),
+                "tp": str(position.get("tp") or ""),
+            }
+            details = [
+                f"<b>Ticket:</b> #{html.escape(ticket_value)}",
+                f"<b>Symbol:</b> {html.escape(str(position.get('symbol') or 'Unknown'))}",
+                f"<b>Volume:</b> {html.escape(payload['volume'])}",
+                f"<b>Entry:</b> {html.escape(payload['entry'] or 'Unavailable')}",
+                f"<b>SL / TP:</b> {html.escape(payload['sl'] or '-')} / {html.escape(payload['tp'] or '-')}",
+            ]
+            pending = {
+                "action": action,
+                "payload": payload,
+                "expires": (datetime.now(UTC) + timedelta(minutes=2)).isoformat(),
+                "step": 0,
+                "required": 2 if live else 1,
+                "key": f"{state.chat_id}:{action}:{ticket_value}:{int(datetime.now(UTC).timestamp())}",
+            }
+            state.context["pending_action"] = json.dumps(pending)
+            self.states.save(state)
+            summary = "\n".join(details)
+            return AssistantResponse(
+                f"<b>Confirm Close Position #{html.escape(ticket_value)}</b>\n\n{summary}\n\nNothing has been executed yet.",
+                action,
+                markup=confirmation_menu(action),
+            )
 
     async def _confirm(self, chat_id, state, authorized):
         raw = state.context.get("pending_action")

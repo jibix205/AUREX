@@ -1,11 +1,12 @@
 from pathlib import Path
 from zipfile import ZipFile
 
+from scripts.build_release import build_source_archive
 
-def test_deployment_zip_excludes_runtime_state_when_present():
+
+def test_deployment_zip_excludes_runtime_state(tmp_path):
     root = Path(__file__).resolve().parents[3]
-    archive = root / "dist" / "aurex-paper-mvp.zip"
-    assert archive.exists()
+    archive = build_source_archive(root, tmp_path / "aurex-paper-mvp.zip")
     with ZipFile(archive) as zip_file:
         names = tuple(zip_file.namelist())
     assert "pyproject.toml" in names

@@ -103,6 +103,13 @@ class OfficialMT5Gateway:
         payload = dict(request)
         payload["type"] = order_types[str(request["type"])]
         payload["action"] = self._mt5.TRADE_ACTION_PENDING if pending else self._mt5.TRADE_ACTION_DEAL
+        # MT5 order_send requires these fields for a market deal; fill safe defaults
+        # while preserving any caller-supplied values. Missing deviation/type_filling
+        # is a common cause of retcode 10018 "Invalid request".
+        payload.setdefault("deviation", 20)
+        payload.setdefault("magic", 0)
+        payload.setdefault("type_time", self._mt5.ORDER_TIME_GTC)
+        payload.setdefault("type_filling", self._mt5.ORDER_FILLING_RETURN if pending else self._mt5.ORDER_FILLING_IOC)
         result = self._mapping(self._mt5.order_send(payload)) or {}
         accepted = result.get("retcode") in {getattr(self._mt5, "TRADE_RETCODE_DONE", -1), getattr(self._mt5, "TRADE_RETCODE_PLACED", -2)}
         return {"accepted": accepted, "order_id": result.get("order"), "position_id": result.get("order") or result.get("deal"), "deal_id": result.get("deal"), "fill_price": result.get("price"), "filled_volume": result.get("volume"), "message": result.get("comment", self.last_error()), **result}

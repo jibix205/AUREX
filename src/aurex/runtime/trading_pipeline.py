@@ -1,9 +1,9 @@
 """Public-interface composition of the deterministic trading pipeline."""
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal, ROUND_DOWN
-import logging
+from decimal import ROUND_DOWN, Decimal
 
 from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
@@ -35,6 +35,7 @@ class RuntimeTradingPipeline:
         execution_request_factory,
         events,
         metrics=None,
+        strategy_guard=None,
     ):
         self.plugins = plugins
         self.coordinator = coordinator
@@ -48,6 +49,7 @@ class RuntimeTradingPipeline:
         self.execution_request_factory = execution_request_factory
         self.events = events
         self.metrics = metrics
+        self.strategy_guard = strategy_guard
         self._execution_cooldown = timedelta(minutes=15)
         self._rejection_cooldown = timedelta(minutes=2)
         self._last_execution = {}
@@ -55,33 +57,52 @@ class RuntimeTradingPipeline:
         self.last_run_at = None
         self.last_result = None
         self.last_strategy_errors = ()
+        self.last_temporarily_paused = ()
         self._last_logged_summary = None
+        self._last_scan_heartbeat = None
+        self._scan_heartbeat_interval = timedelta(minutes=5)
         self._logger = logging.getLogger("aurex.runtime.trading_pipeline")
 
     async def run(self):
         proposals = []
         strategy_errors = []
+        temporarily_paused = []
         await self._event(EventType.RUNTIME_PIPELINE_STARTED, {})
         if self.metrics:
             self.metrics.increment("pipeline_runs")
 
+        if self.strategy_guard is not None:
+            for transition in self.strategy_guard.refresh():
+                await self._event("runtime.pipeline.strategy_pause_changed", transition)
+
         for record in self.plugins.enabled():
             strategy_id = getattr(record.plugin, "strategy_id", "unknown")
+            if self.strategy_guard is not None and self.strategy_guard.is_paused(strategy_id):
+                temporarily_paused.append(strategy_id)
+                if self.metrics:
+                    self.metrics.increment(f"strategy.{strategy_id}.temporary_pause_skips")
+                continue
             try:
                 context = await self.context_factory(record.plugin)
                 generated = await record.plugin.evaluate(context)
                 proposals.extend(generated)
+                if self.metrics:
+                    self.metrics.increment(f"strategy.{strategy_id}.evaluations")
+                    self.metrics.increment(f"strategy.{strategy_id}.proposals", len(generated))
                 await self._event(
                     "runtime.pipeline.proposal_collected",
                     {"strategy": strategy_id, "count": len(generated)},
                 )
             except Exception as error:
                 strategy_errors.append((strategy_id, str(error)))
+                if self.metrics:
+                    self.metrics.increment(f"strategy.{strategy_id}.errors")
                 await self._event(
                     EventType.RUNTIME_PIPELINE_FAILED,
                     {"strategy": strategy_id, "error": str(error)},
                 )
 
+        self.last_temporarily_paused = tuple(temporarily_paused)
         await self._event("runtime.pipeline.strategies_evaluated", {"count": len(proposals)})
         if not proposals:
             await self._event(EventType.RUNTIME_PIPELINE_FINISHED, {"count": 0})
@@ -168,7 +189,14 @@ class RuntimeTradingPipeline:
                 self._last_execution[self._cooldown_key(proposal)] = datetime.now(UTC)
             elif str(result.status) in {"rejected", "failed"}:
                 self._last_rejection[self._cooldown_key(proposal)] = datetime.now(UTC)
-            await self._event(EventType.RUNTIME_PIPELINE_EXECUTION_COMPLETE, {"status": str(result.status)})
+            await self._event(
+                EventType.RUNTIME_PIPELINE_EXECUTION_COMPLETE,
+                {
+                    "status": str(result.status),
+                    "strategy": proposal.strategy_id,
+                    "execution_id": getattr(result, "execution_id", None),
+                },
+            )
 
         await self._event(EventType.RUNTIME_PIPELINE_FINISHED, {"count": len(executions)})
         return self._complete(PipelineResult(
@@ -191,13 +219,27 @@ class RuntimeTradingPipeline:
             len(result.risk_approved),
             len(result.executions),
             len(strategy_errors),
+            len(self.last_temporarily_paused),
         )
         if summary != self._last_logged_summary:
             self._logger.info(
-                "Strategy cycle: setups=%d, ai_approved=%d, risk_approved=%d, executions=%d, errors=%d.",
+                "Strategy cycle: setups=%d, ai_approved=%d, risk_approved=%d, "
+                "executions=%d, errors=%d, paused=%d.",
                 *summary,
             )
             self._last_logged_summary = summary
+            self._last_scan_heartbeat = self.last_run_at
+        elif (
+            self._last_scan_heartbeat is None
+            or self.last_run_at - self._last_scan_heartbeat >= self._scan_heartbeat_interval
+        ):
+            self._logger.info(
+                "Strategy scanning active: plugins=%d, setups=%d, ai_approved=%d, "
+                "risk_approved=%d, executions=%d, errors=%d, paused=%d.",
+                len(self.plugins.enabled()),
+                *summary,
+            )
+            self._last_scan_heartbeat = self.last_run_at
         return result
 
     async def execute_manual(self, proposal):
