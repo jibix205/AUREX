@@ -3,6 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from aurex.core.contracts.ai_decision import DecisionScores
@@ -27,19 +28,19 @@ class RiskPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
     sizing_mode: SizingMode = SizingMode.PERCENTAGE
     fixed_lot: Decimal = Decimal("0.01")
-    fixed_risk_money: Decimal = Decimal("100")
-    risk_per_trade_percent: Decimal = Decimal("1")
-    max_daily_risk_percent: Decimal = Decimal("3")
-    max_weekly_loss_percent: Decimal = Decimal("6")
-    max_monthly_loss_percent: Decimal = Decimal("10")
-    max_drawdown_percent: Decimal = Decimal("15")
-    max_floating_drawdown_percent: Decimal = Decimal("8")
+    fixed_risk_money: Decimal = Decimal(100)
+    risk_per_trade_percent: Decimal = Decimal(1)
+    max_daily_risk_percent: Decimal = Decimal(3)
+    max_weekly_loss_percent: Decimal = Decimal(6)
+    max_monthly_loss_percent: Decimal = Decimal(10)
+    max_drawdown_percent: Decimal = Decimal(15)
+    max_floating_drawdown_percent: Decimal = Decimal(8)
     max_positions: int = 5
     max_positions_per_symbol: int = 2
     max_positions_per_asset_class: int = 3
-    max_correlation_exposure_percent: Decimal = Decimal("4")
-    max_leverage_utilization_percent: Decimal = Decimal("70")
-    min_free_margin: Decimal = Decimal("0")
+    max_correlation_exposure_percent: Decimal = Decimal(4)
+    max_leverage_utilization_percent: Decimal = Decimal(70)
+    min_free_margin: Decimal = Decimal(0)
     max_spread: Decimal | None = None
     require_healthy_market: bool = True
     require_open_session: bool = True
@@ -91,7 +92,7 @@ class RiskRequest(BaseModel):
     correlation_group: str | None = None
     news_allowed: bool = True
     schedule_allowed: bool = True
-    volatility_factor: Decimal = Decimal("1")
+    volatility_factor: Decimal = Decimal(1)
     atr_distance: Decimal | None = None
     kelly_fraction: Decimal | None = None
 
@@ -112,7 +113,7 @@ class RiskDecision(BaseModel):
     timestamp: datetime
     approved: bool
     rejection_reasons: tuple[str, ...] = ()
-    approved_risk_percent: Decimal = Decimal("0")
+    approved_risk_percent: Decimal = Decimal(0)
     approved_lot_size: Decimal | None = None
     validated_stop_loss: Decimal | None = None
     validated_take_profit: Decimal | None = None

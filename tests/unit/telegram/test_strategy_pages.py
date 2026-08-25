@@ -1,6 +1,9 @@
 import asyncio
-from aurex.telegram.strategy_pages import StrategyCatalogPageService
+
 from aurex.orchestration.catalog import StrategyDescriptor
+from aurex.telegram.strategy_pages import StrategyCatalogPageService
+
+
 class C:
  def __init__(self):self.calls=[]
  def installed(self):return (StrategyDescriptor('p','Plugin','1','desc',2,True,('X',),('M1',)),)

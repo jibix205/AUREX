@@ -16,7 +16,7 @@ class CandleManager:
     def ingest(self, tick: Tick) -> list[Candle]:
         """Update candles and return every candle completed by this tick."""
         completed: list[Candle] = []
-        price = (tick.bid + tick.ask) / Decimal("2")
+        price = (tick.bid + tick.ask) / Decimal(2)
         for timeframe in self._timeframes:
             key = (tick.symbol, timeframe)
             open_time = self._floor(tick.timestamp, timeframe.seconds)

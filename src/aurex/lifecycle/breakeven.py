@@ -1,6 +1,8 @@
 from decimal import Decimal
+
 from aurex.execution.models import PositionSnapshot
-from aurex.lifecycle.models import LifecycleDecision,LifecycleAction,LifecyclePolicy
+from aurex.lifecycle.models import LifecycleAction, LifecycleDecision, LifecyclePolicy
+
 
 def recommend(position:PositionSnapshot,price:Decimal,policy:LifecyclePolicy)->LifecycleDecision:
  buy=position.direction.upper()=='BUY'; profit=(price-position.entry_price) if buy else (position.entry_price-price)

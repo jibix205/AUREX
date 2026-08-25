@@ -1,3 +1,3 @@
 from aurex.runtime.handlers.market_polling_handler import MarketPollingHandler
-from aurex.runtime.handlers.structure_update_handler import StructureUpdateHandler
 from aurex.runtime.handlers.strategy_pipeline_handler import StrategyPipelineHandler
+from aurex.runtime.handlers.structure_update_handler import StructureUpdateHandler

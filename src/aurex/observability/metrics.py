@@ -1,9 +1,9 @@
 """Small dependency-free structured metric registry."""
 
 from collections import defaultdict
-from time import perf_counter
-from typing import Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
+from time import perf_counter
 
 
 class MetricsRegistry:

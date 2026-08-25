@@ -1,15 +1,16 @@
-"""Dependency-injected live runtime composition.
+﻿"""Dependency-injected live runtime composition.
 
 This module is intentionally the only new composition layer. It does not alter
 any domain module and does not embed trading decisions.
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
-from aurex.core.config import ConfigurationManager
 from aurex.ai import DeterministicAIDecisionEngine
+from aurex.core.config import ConfigurationManager
 from aurex.execution import UniversalExecutionEngine
+from aurex.execution.kill_switch import GlobalKillSwitch
 from aurex.health import SystemHealthMonitor
 from aurex.infrastructure.broker import MT5BrokerAdapter, OfficialMT5Gateway
 from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
@@ -18,6 +19,7 @@ from aurex.market import MarketCache, MarketDataEngine
 from aurex.observability import MetricsRegistry
 from aurex.orchestration import StrategyOrchestrationEngine, StrategyRegistry
 from aurex.recovery import RecoveryEngine
+from aurex.recovery.reconciliation_barrier import ReconciliationBarrier
 from aurex.risk import InstitutionalRiskEngine
 from aurex.scheduler import RuntimeScheduler
 from aurex.structure import MarketStructureEngine
@@ -62,8 +64,12 @@ class RuntimeContainer:
     scheduler: RuntimeScheduler
     health: SystemHealthMonitor
     recovery: RecoveryEngine
+    kill_switch: GlobalKillSwitch | None = None
+    reconciliation_barrier: ReconciliationBarrier | None = None
     trading_pipeline: object | None = None
     operator_services: object | None = None
+    runtime_symbol_readiness: tuple[object, ...] = ()
+    runtime_ready_symbols: tuple[str, ...] = ()
 
 
 class RuntimeBootstrap:
@@ -96,7 +102,10 @@ class RuntimeBootstrap:
         events = EventBus()
         performance_service = self._dependencies.strategy_performance_service
         if performance_service is None and self._dependencies.strategy_performance_storage is not None:
-            from aurex.strategy_performance import StrategyPerformanceRepository, StrategyPerformanceService
+            from aurex.strategy_performance import (
+                StrategyPerformanceRepository,
+                StrategyPerformanceService,
+            )
             performance_service = StrategyPerformanceService(StrategyPerformanceRepository(self._dependencies.strategy_performance_storage))
         from aurex.intelligence import DuplicateSubscriptionGuard
         guard = self._dependencies.subscription_guard or DuplicateSubscriptionGuard()
@@ -127,6 +136,10 @@ class RuntimeBootstrap:
         ai = DeterministicAIDecisionEngine(events, knowledge, metrics)
         risk = InstitutionalRiskEngine(events, knowledge, metrics)
         execution = UniversalExecutionEngine(broker, events, knowledge, metrics)
+        kill_switch = GlobalKillSwitch(knowledge, "")
+        barrier = ReconciliationBarrier()
+        execution.configure_kill_switch(kill_switch)
+        execution.configure_reconciliation_barrier(barrier)
         strategies = StrategyRegistry()
         # The application composition caller supplies account/profile context and strategy plugins.
         # An empty registry is intentionally safe: orchestration performs no trade work.
@@ -135,7 +148,8 @@ class RuntimeBootstrap:
         health = SystemHealthMonitor((), events, knowledge, metrics)
         recovery = RecoveryEngine({}, events, knowledge, metrics)
         container = RuntimeContainer(configuration, database, knowledge, events, metrics, mt5_gateway, broker, market_cache, market, structure, ai, risk,
-                                     execution, strategies, orchestrator, scheduler, health, recovery)
+                                     execution, strategies, orchestrator, scheduler, health, recovery,
+                                     kill_switch=kill_switch, reconciliation_barrier=barrier)
         if self._dependencies.pipeline_factory:
             container.trading_pipeline = self._dependencies.pipeline_factory(container)
         if self._dependencies.operator_service_factory:
@@ -151,3 +165,4 @@ class RuntimeBootstrap:
         if (current / "config" / "base.json").exists():
             return current
         return root
+

@@ -1,7 +1,14 @@
 """Execution mode policies; policies preserve ExecutionEngine validation and event flow."""
 from decimal import Decimal
 from typing import Protocol
+
 from aurex.execution.models import ExecutionRequest
+
+
+def _is_live_runtime_mode(mode: str) -> bool:
+ return str(mode).strip().lower() in {"live", "production"}
+
+
 class ExecutionPolicy(Protocol):
  async def submit(self, request: ExecutionRequest) -> dict[str, object]: ...
 class BrokerExecutionPolicy:
@@ -18,7 +25,8 @@ class PaperExecutionAdapter:
  async def publish_terminal_outcome(self, outcome, correlation_id: str) -> None:
   """Publish immutable terminal paper outcome; lifecycle owns when this is called."""
   if self.events is None:return
-  from datetime import UTC,datetime
+  from datetime import UTC, datetime
+
   from aurex.core.events import DomainEvent
   from aurex.core.utilities.identifiers import new_correlation_id
   await self.events.publish(DomainEvent(event_id=new_correlation_id(),event_type='paper.trade.closed',occurred_at=datetime.now(UTC),correlation_id=correlation_id,payload={'outcome':outcome.model_dump(mode='json')}))
@@ -45,7 +53,7 @@ class RuntimeModeExecutionPolicy:
   if mode=='demo':
    if account_type not in {'demo','contest'}:return {'accepted':False,'message':'Demo mode cannot submit to a real account.'}
    return await self.demo.submit(request)
-  if mode=='live':
+  if _is_live_runtime_mode(mode):
    if account_type!='live':return {'accepted':False,'message':'Live mode requires a broker-reported real account.'}
    return await self.live.submit(request)
   return {'accepted':False,'message':'Unsupported runtime execution mode.'}

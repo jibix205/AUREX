@@ -61,10 +61,10 @@ def test_reporting_service_builds_read_only_public_reports():
     bundle = service.bundle(datetime(2026, 7, 30, 1, tzinfo=UTC))
     assert len(bundle.trade_journal) == 3
     assert bundle.paper_performance.trades == 3
-    assert bundle.paper_performance.net_profit == Decimal("2")
+    assert bundle.paper_performance.net_profit == Decimal(2)
     assert bundle.strategy_comparison.performance_by_strategy["gold"].wins == 2
     assert bundle.symbol_comparison.performance_by_symbol["BTCUSDC"].losses == 1
-    assert bundle.drawdown_report.maximum_drawdown == Decimal("1")
+    assert bundle.drawdown_report.maximum_drawdown == Decimal(1)
     assert bundle.daily_report and bundle.weekly_report and bundle.monthly_report
     assert bundle.adaptive_performance_report["strategies"] == ("btc", "gold")
 

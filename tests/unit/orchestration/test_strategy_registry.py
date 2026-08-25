@@ -1,7 +1,8 @@
-import asyncio
 import pytest
-from aurex.core.contracts.strategy import StrategyContext,TradeProposal
+
 from aurex.orchestration import StrategyRegistry
+
+
 class FakeStrategy:
  def __init__(self,i,priority=1):self._id=i;self.priority=priority
  @property

@@ -1,6 +1,7 @@
 """Readiness-gated, authoritative AccountRiskSnapshot provider."""
 from dataclasses import dataclass
 from typing import Protocol
+
 from aurex.risk import AccountRiskSnapshot
 
 

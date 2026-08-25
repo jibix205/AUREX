@@ -1,5 +1,8 @@
-from datetime import UTC,datetime
-from aurex.health.models import HealthComponent,HealthStatus,RecoveryRecommendation
+from datetime import UTC, datetime
+
+from aurex.health.models import HealthComponent, HealthStatus, RecoveryRecommendation
+
+
 class RecoveryCoordinator:
  _actions={'broker':'Reconnect broker','scheduler':'Restart scheduler','telegram':'Restart Telegram transport','news_provider':'Refresh News Provider','database':'Reconnect database','event_bus':'Restart Event Bus','market_data':'Restart Market Data polling'}
  def recommend(self,components:tuple[HealthComponent,...])->tuple[RecoveryRecommendation,...]:

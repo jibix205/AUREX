@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 
+from aurex.orchestration import StrategyRegistry
 from aurex.plugins import PluginCompatibilityChecker, PluginLoader, PluginRegistry
 from aurex.runtime.plugins import PluginDiscoveryService, RuntimeStrategyConfiguration
-from aurex.orchestration import StrategyRegistry
 
 
 def test_packaged_strategy_entry_points_construct_and_order():

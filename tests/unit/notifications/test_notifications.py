@@ -1,6 +1,9 @@
 import asyncio
+
 from aurex.core.events import DomainEvent
 from aurex.notifications import *
+
+
 class T:
  def __init__(self):self.messages=[]
  async def send_message(self,c,m):self.messages.append((c,m))

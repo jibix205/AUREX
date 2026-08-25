@@ -1,12 +1,15 @@
 import asyncio
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from pathlib import Path
+
 from aurex.confluence import *
-from aurex.infrastructure.database import KnowledgeBaseRepository,SQLiteDatabase
+from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
-from aurex.market.models import MarketActivity,MarketHealth,MarketIntelligenceSnapshot,Timeframe
+from aurex.market.models import MarketActivity, MarketHealth, MarketIntelligenceSnapshot, Timeframe
 from aurex.observability import MetricsRegistry
-from aurex.structure.models import StructureState,TrendState
+from aurex.structure.models import StructureState, TrendState
+
+
 def test_trend_agreement_conflict_and_events(tmp_path:Path):
  async def run():
   db=SQLiteDatabase(tmp_path/'c.db');db.migrate();events=[]

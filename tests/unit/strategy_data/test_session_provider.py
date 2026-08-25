@@ -1,6 +1,8 @@
-from datetime import UTC,datetime
-from aurex.market.models import MarketActivity,MarketHealth,MarketIntelligenceSnapshot
+from datetime import UTC, datetime
+
+from aurex.market.models import MarketActivity, MarketHealth, MarketIntelligenceSnapshot
 from aurex.strategy_data import SessionCalendar
+
 
 def status(continuous=False,open=True):return MarketIntelligenceSnapshot(symbol='XAUUSDC',observed_at=datetime.now(UTC),asset_class='metal',market_available=True,session_open=open,continuous_market=continuous,health=MarketHealth.HEALTHY,activity=MarketActivity.ACTIVE)
 def test_london_dst_overlap_rollover_and_continuous():

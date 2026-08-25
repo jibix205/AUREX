@@ -1,4 +1,6 @@
 from aurex.strategy_performance.statistics import compute
+
+
 class StrategyPerformanceRepository:
  def __init__(self,storage=None,metrics=None,events=None):self._storage,self.metrics,self.events=storage,metrics,events;self._records=list(storage.load_trade_outcomes()) if storage else []
  def record_trade(self,outcome):

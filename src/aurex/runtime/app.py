@@ -1,4 +1,4 @@
-"""Launch AUREX with: python -m aurex.runtime.app."""
+﻿"""Launch AUREX with: python -m aurex.runtime.app."""
 import asyncio
 import json
 import logging
@@ -33,7 +33,10 @@ from aurex.notifications import (
     NotificationSubscriber,
     TelegramNotificationSender,
 )
+from aurex.observability import ReadOnlyLatencyProfiler
 from aurex.plugins import PluginCompatibilityChecker, PluginLoader, PluginRegistry
+from aurex.recovery import ReconciliationService, RecoveryReconciler
+from aurex.research import ResearchDatasetRepository, ResearchDatasetService, ResearchSyncRequest, TradingViewApiConnector
 from aurex.risk import RiskRequest
 from aurex.runtime.account_snapshot_provider import AccountRiskReadiness
 from aurex.runtime.bootstrap import RuntimeBootstrap, RuntimeDependencies
@@ -43,6 +46,7 @@ from aurex.runtime.lifecycle import RuntimeLifecycle
 from aurex.runtime.plugins import PluginDiscoveryService, RuntimeStrategyConfiguration
 from aurex.runtime.profile import load_runtime_profile
 from aurex.runtime.readiness import RuntimeReadinessValidator
+from aurex.runtime.symbol_readiness import probe_configured_symbols, ready_mapping
 from aurex.runtime.scheduler import AsyncRuntimeScheduler
 from aurex.runtime.telegram_operator import (
     build_telegram_operator_poller,
@@ -60,6 +64,7 @@ from aurex.telegram.dashboard_manager import PersistentDashboardManager
 from aurex.telegram.price_alerts import TelegramPriceAlertService
 from aurex.telegram.state import TelegramStateRepository
 from aurex.telegram.transport import TelegramBotTransport
+from aurex.telegram.tradingview import TradingViewTelegramService
 
 
 async def run() -> None:
@@ -104,13 +109,40 @@ async def run() -> None:
             )
             plugin_registry = await _load_strategy_plugins(profile, container)
             market_adapter = await _seed_market_state(profile, container)
+            await _run_read_only_preflight(profile, container, logger)
+            if container.kill_switch is not None:
+                container.kill_switch.set_account_id(profile.account_id)
         except Exception as error:
             profile = None
             logger.error("Runtime profile validation failed: %s", error)
+        # --- Startup Reconciliation ---
+        reconciliation_service: ReconciliationService | None = None
+        if profile is not None and container.reconciliation_barrier is not None:
+            reconciliation_service = ReconciliationService(
+                engine=container.recovery,
+                reconciler=RecoveryReconciler(),
+                adapter=container.broker,
+                position_manager=container.execution.position_manager,
+                account_id=profile.account_id,
+                barrier=container.reconciliation_barrier,
+                logger=logger,
+            )
+            logger.info("Running startup reconciliation ...")
+            await reconciliation_service.run_startup()
+            logger.info(
+                "Reconciliation barrier after startup: cleared=%s reason=%s",
+                container.reconciliation_barrier.cleared,
+                container.reconciliation_barrier.failure_reason or "none",
+            )
         account_risk = _DemoAccountRiskProvider(container.broker, profile, logger)
         validator = RuntimeReadinessValidator(container.broker, profile, container.strategies,
                                               account_risk=account_risk, scheduler=container.scheduler,
-                                              context_ready=profile is not None)
+                                              context_ready=profile is not None,
+                                              reconciliation_barrier=container.reconciliation_barrier,
+                                              symbol_readiness_provider=(
+                                                  (lambda: probe_configured_symbols(container.broker, profile))
+                                                  if profile is not None else None
+                                              ))
         readiness = await validator.validate()
         logger.info("%s", readiness.render())
         aic_runtime = None
@@ -181,11 +213,42 @@ async def run() -> None:
                 ),
                 price_alerts.check,
             )
+        tradingview_connector = TradingViewApiConnector(env)
+        tradingview_datasets = ResearchDatasetService(
+            ResearchDatasetRepository(container.database), tradingview_connector
+        )
+        research_universe = env_list(env.retrieve("AUREX_TRADINGVIEW_RESEARCH_UNIVERSE"))
+        research_start = env.retrieve("AUREX_TRADINGVIEW_RESEARCH_START")
+        if tradingview_connector.status().authenticated and research_universe and research_start:
+            try:
+                research_timeframe = Timeframe(str(env.retrieve("AUREX_TRADINGVIEW_RESEARCH_TIMEFRAME") or "M15").upper())
+                parsed_start = datetime.fromisoformat(research_start.replace("Z", "+00:00"))
+                parsed_start = parsed_start.replace(tzinfo=UTC) if parsed_start.tzinfo is None else parsed_start.astimezone(UTC)
+                sync_requests = tuple(
+                    ResearchSyncRequest(symbol=item, timeframe=research_timeframe, start=parsed_start)
+                    for item in research_universe
+                )
+                interval_seconds = max(60, int(env.retrieve("AUREX_TRADINGVIEW_SYNC_INTERVAL_SECONDS") or "900"))
+                await container.scheduler.register(
+                    SchedulerJob(
+                        job_id="research_tradingview_sync",
+                        job_name="Authorized research-data synchronization",
+                        category="research",
+                        priority=SchedulerPriority.BACKGROUND,
+                        interval=timedelta(seconds=interval_seconds),
+                        timeout_seconds=120,
+                        retry_limit=1,
+                    ),
+                    lambda: tradingview_datasets.sync_all(sync_requests),
+                )
+            except (TypeError, ValueError) as error:
+                logger.warning("TradingView research scheduler configuration rejected: %s", error)
         telegram_poller = build_telegram_operator_poller(
             env,
             profile=profile,
             profile_path=root / "config" / "runtime_profile.json",
             broker=container.broker,
+            execution=container.execution,
             runtime_status=lambda: _runtime_status_snapshot(readiness, current_profile()),
             broker_status=lambda: _broker_status_snapshot(container),
             scheduler_status=lambda: {"state": str(getattr(container.scheduler, "_state", "unknown"))},
@@ -230,6 +293,7 @@ async def run() -> None:
                 )
             ) if price_alerts is not None else None,
             plugin_registry=plugin_registry,
+            tradingview_service=TradingViewTelegramService(tradingview_connector, tradingview_datasets),
         )
         if telegram_poller is not None:
             telegram_task = asyncio.create_task(telegram_poller.run())
@@ -287,13 +351,36 @@ async def run() -> None:
                 StructureUpdateHandler(
                     container.market_cache,
                     container.structure,
-                    profile.enabled_symbols,
+                    tuple(getattr(container, "runtime_ready_symbols", ()) or profile.enabled_symbols),
                     strategy_timeframes,
                     profile.account_id,
                     adapter=market_adapter,
                     historical_timeframes=historical_timeframes,
                     historical_refresh_seconds=15.0,
                 ),
+            )
+        # --- Continuous Reconciliation Job ---
+        if reconciliation_service is not None and container.broker.is_connected:
+            _reconciliation_interval = float(
+                (profile.recovery_settings or {}).get("reconciliation_interval_seconds", 60)
+                if profile is not None
+                else 60
+            )
+            await container.scheduler.register(
+                SchedulerJob(
+                    job_id="position_reconciliation",
+                    job_name="Position Reconciliation",
+                    category="recovery",
+                    priority=SchedulerPriority.HIGH,
+                    interval=timedelta(seconds=_reconciliation_interval),
+                    timeout_seconds=35,
+                    retry_limit=0,
+                ),
+                reconciliation_service.run_cycle,
+            )
+            logger.info(
+                "Continuous reconciliation job registered (interval=%.0fs).",
+                _reconciliation_interval,
             )
         # Monitoring scheduler starts regardless; strategy handlers are registered only by
         # the profile-aware runtime composition when pipeline_allowed is true.
@@ -376,7 +463,7 @@ def _register_runtime_notifications(container, configuration: NotificationConfig
         "report.daily.generated",
     ):
         container.events.subscribe(event_name, subscriber.handle)
-    setattr(container, "_aurex_telegram_notifications_registered", True)
+    container._aurex_telegram_notifications_registered = True
 
 
 class _ThrottledNotificationHandler:
@@ -673,7 +760,7 @@ async def _load_strategy_plugins(profile, container):
         RuntimeStrategyConfiguration(
             enabled_strategies=profile.enabled_strategy_plugins,
             disabled_strategies=profile.disabled_strategies,
-            execution_modes=(profile.runtime_mode,),
+            execution_modes=("live" if profile.runtime_mode == "production" else profile.runtime_mode,),
             priority_overrides=profile.strategy_priority_overrides,
             maximum_enabled_strategies=profile.maximum_enabled_strategies,
             default_strategy_state=profile.default_strategy_state,
@@ -685,16 +772,25 @@ async def _load_strategy_plugins(profile, container):
 async def _seed_market_state(profile, container):
     report = await container.broker.inspect_capabilities()
     discovered = {item.canonical_symbol: item for item in report.symbols}
-    mapping = {}
+    status = await probe_configured_symbols(container.broker, profile)
+    mapping = ready_mapping(status)
+    container.runtime_symbol_readiness = status
+    container.runtime_ready_symbols = tuple(mapping)
     for symbol in profile.enabled_symbols:
         spec = discovered.get(symbol)
         settings = profile.symbol_configuration.get(symbol, {})
         configured = settings.get("broker_symbol")
-        if spec:
+        if configured:
+            spec = next((item for item in report.symbols if item.broker_symbol == configured), None)
+        if spec and symbol in mapping:
             if settings.get("min_volume") is not None:
                 spec = spec.model_copy(update={"min_volume": Decimal(str(settings["min_volume"]))})
             container.market_cache.set_metadata(spec)
-            mapping[symbol] = configured or spec.broker_symbol
+        logging.getLogger("aurex.runtime").info(
+            "LOGICAL SYMBOL %s -> BROKER SYMBOL %s: %s",
+            symbol, mapping.get(symbol) or configured or "unresolved",
+            next((item.detail for item in status if item.logical_symbol == symbol), "unavailable"),
+        )
     if not mapping:
         return None
     adapter = MT5MarketDataAdapter(container.mt5_gateway, mapping)
@@ -719,18 +815,42 @@ def _market_refresh_handler(container, adapter, profile, logger):
 
     async def refresh():
         nonlocal reported_ready
-        accepted = await container.market.poll_with_recovery(
-            adapter, profile.enabled_symbols, profile.account_id
-        )
+        status = await probe_configured_symbols(container.broker, profile)
+        symbols = tuple(item.logical_symbol for item in status if item.ready)
+        container.runtime_symbol_readiness = status
+        container.runtime_ready_symbols = symbols
+        if not symbols:
+            logger.warning("No configured symbols are currently ready; market refresh remains idle.")
+            return
+        accepted = await container.market.poll_with_recovery(adapter, symbols, profile.account_id)
         if not reported_ready and accepted > 0:
             logger.info(
                 "Live market refresh active: %d/%d quote(s) accepted.",
                 accepted,
-                len(profile.enabled_symbols),
+                len(symbols),
             )
             reported_ready = True
 
     return refresh
+
+
+async def _run_read_only_preflight(profile, container, logger):
+    """Collect safe terminal/market timings and persist the server profile."""
+    operations = {
+        "mt5_terminal_info": container.mt5_gateway.terminal_info,
+        "mt5_account_info": container.mt5_gateway.account_info,
+    }
+    ready = tuple(getattr(container, "runtime_ready_symbols", ()))
+    if ready:
+        broker_symbol = next(
+            item.broker_symbol for item in getattr(container, "runtime_symbol_readiness", ())
+            if item.logical_symbol == ready[0] and item.broker_symbol
+        )
+        operations["market_data_tick"] = lambda: container.mt5_gateway.market_tick(broker_symbol)
+    profile = await ReadOnlyLatencyProfiler(container.metrics, container.knowledge).measure(
+        operations, samples=5, account_id=profile.account_id
+    )
+    logger.info("Read-only latency profile: %s", profile.as_dict())
 
 
 def _compose_trading_pipeline(
@@ -756,7 +876,7 @@ def _compose_trading_pipeline(
             return StrategyContext(
                 evaluation_time=datetime.now(UTC),
                 profile_name=current.profile_name,
-                enabled_symbols=list(current.enabled_symbols),
+                enabled_symbols=list(getattr(container, "runtime_ready_symbols", ()) or current.enabled_symbols),
                 market_data=data,
             )
         symbol = container.market_cache.metadata(proposal.symbol)
@@ -768,8 +888,8 @@ def _compose_trading_pipeline(
             "timeframe": proposal.timeframe or current.enabled_timeframes[0],
             "market": market,
             "symbol": symbol,
-            "spread": tick.spread if tick else Decimal("0"),
-            "max_acceptable_spread": Decimal("999999"),
+            "spread": tick.spread if tick else Decimal(0),
+            "max_acceptable_spread": Decimal(999999),
             "schedule_allowed": True,
             "news_allowed": True,
             "structure": container.structure.state(proposal.symbol, proposal.timeframe or current.enabled_timeframes[0]),
@@ -858,11 +978,30 @@ def _compose_trading_pipeline(
     )
 
 
+async def _refresh_manual_symbol_readiness(container, profile, symbol):
+    """Refresh one configured symbol before any operator order path."""
+    try:
+        status = await probe_configured_symbols(container.broker, profile)
+    except Exception as error:
+        return None, f"Symbol readiness could not be verified: {error}"
+    container.runtime_symbol_readiness = status
+    container.runtime_ready_symbols = tuple(ready_mapping(status))
+    item = next((entry for entry in status if entry.logical_symbol == symbol), None)
+    if item is None:
+        return None, f"{symbol} is not configured for this runtime profile."
+    if not item.ready:
+        return item, f"{symbol} is currently blocked: {item.detail}."
+    return item, None
+
+
 async def _prepare_manual_order(payload, container, profile):
     symbol = str(payload.get("symbol") or "").upper()
     direction = str(payload.get("direction") or "").upper()
     if symbol not in profile.enabled_symbols:
         return {"prepared": False, "reason": f"{symbol or 'The requested symbol'} is not enabled."}
+    _, readiness_error = await _refresh_manual_symbol_readiness(container, profile, symbol)
+    if readiness_error:
+        return {"prepared": False, "reason": readiness_error}
     if direction not in {"BUY", "SELL"}:
         return {"prepared": False, "reason": "Specify BUY or SELL."}
     try:
@@ -887,13 +1026,13 @@ async def _prepare_manual_order(payload, container, profile):
         }
     entry = tick.ask if direction == "BUY" else tick.bid
     stop_loss = entry - atr if direction == "BUY" else entry + atr
-    take_profit = entry + atr * Decimal("2") if direction == "BUY" else entry - atr * Decimal("2")
-    quantum = Decimal("1").scaleb(-capability.digits)
+    take_profit = entry + atr * Decimal(2) if direction == "BUY" else entry - atr * Decimal(2)
+    quantum = Decimal(1).scaleb(-capability.digits)
     policy = profile.risk_policy
     try:
         multiplier = Decimal(str(payload.get("lot_multiplier") or "1"))
     except (ArithmeticError, ValueError):
-        multiplier = Decimal("1")
+        multiplier = Decimal(1)
     requested_lot_value = payload.get("requested_lot")
     if requested_lot_value is not None:
         if str(policy.sizing_mode) != "fixed_lot":
@@ -905,7 +1044,7 @@ async def _prepare_manual_order(payload, container, profile):
             requested_lot = Decimal(str(requested_lot_value))
         except (ArithmeticError, ValueError):
             return {"prepared": False, "reason": "The requested lot size is invalid."}
-        multiplier = requested_lot / policy.fixed_lot if policy.fixed_lot else Decimal("0")
+        multiplier = requested_lot / policy.fixed_lot if policy.fixed_lot else Decimal(0)
     else:
         requested_lot = policy.fixed_lot * multiplier
     if requested_lot <= 0 or multiplier <= 0:
@@ -945,6 +1084,20 @@ async def _prepare_manual_order(payload, container, profile):
 
 
 async def _execute_manual_order(payload, container, profile):
+    symbol = str(payload.get("symbol") or "").upper()
+    if symbol not in profile.enabled_symbols:
+        return {
+            "success": False,
+            "title": "Order rejected",
+            "message": f"{symbol or 'The requested symbol'} is not enabled; no order was submitted.",
+        }
+    _, readiness_error = await _refresh_manual_symbol_readiness(container, profile, symbol)
+    if readiness_error:
+        return {
+            "success": False,
+            "title": "Order rejected",
+            "message": f"{readiness_error} No order was submitted.",
+        }
     pipeline = getattr(container, "trading_pipeline", None)
     if pipeline is None:
         return {
@@ -1087,7 +1240,7 @@ class _DemoAccountRiskProvider:
             spec = metadata.get(broker_symbol)
             volume = Decimal(str(item.get("volume") or "0"))
             price = Decimal(str(item.get("price_open") or item.get("price_current") or "0"))
-            exposure = price * volume * (spec.contract_size if spec and spec.contract_size else Decimal("1"))
+            exposure = price * volume * (spec.contract_size if spec and spec.contract_size else Decimal(1))
             positions.append(
                 ExistingPosition(
                     symbol=spec.canonical_symbol if spec else broker_symbol,
@@ -1107,12 +1260,12 @@ class _DemoAccountRiskProvider:
             balance=account.balance,
             equity=account.equity,
             free_margin=account.free_margin,
-            used_margin=max(Decimal("0"), account.equity - account.free_margin),
-            daily_risk_used_percent=Decimal("0"),
-            weekly_loss_percent=Decimal("0"),
-            monthly_loss_percent=Decimal("0"),
+            used_margin=max(Decimal(0), account.equity - account.free_margin),
+            daily_risk_used_percent=Decimal(0),
+            weekly_loss_percent=Decimal(0),
+            monthly_loss_percent=Decimal(0),
             peak_equity=account.equity,
-            floating_drawdown_percent=Decimal("0"),
+            floating_drawdown_percent=Decimal(0),
             leverage=Decimal(str(account.leverage)) if account.leverage else None,
             positions=tuple(positions),
         )

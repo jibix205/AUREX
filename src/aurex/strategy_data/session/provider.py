@@ -1,6 +1,9 @@
-from datetime import UTC,datetime,time
+from datetime import UTC, datetime, time
 from zoneinfo import ZoneInfo
+
 from aurex.strategy_data.session.models import StrategySessionSnapshot
+
+
 class SessionCalendar:
  def __init__(self,server_timezone='UTC',sessions=None,rollover_utc=time(22,0)):
   self.server_timezone=ZoneInfo(server_timezone);self.sessions=sessions or {'london':('Europe/London',time(8),time(17)),'new_york':('America/New_York',time(8),time(17)),'asia':('Asia/Tokyo',time(9),time(18))};self.rollover=rollover_utc

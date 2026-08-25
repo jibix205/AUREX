@@ -8,6 +8,14 @@ from aurex.market.models import Timeframe
 from aurex.notifications import NotificationConfiguration
 from aurex.risk import RiskPolicy
 
+RUNTIME_MODES = frozenset({"paper", "demo", "live", "production"})
+LIVE_RUNTIME_MODES = frozenset({"live", "production"})
+
+
+def is_live_runtime_mode(mode: str) -> bool:
+    """Return whether a configured mode permits broker-backed live execution."""
+    return str(mode).strip().lower() in LIVE_RUNTIME_MODES
+
 
 class RuntimeProfileConfiguration(BaseModel):
     """A complete explicit runtime profile; no trading defaults are inferred."""
@@ -40,8 +48,8 @@ class RuntimeProfileConfiguration(BaseModel):
 
     @model_validator(mode="after")
     def validate_mode(self) -> "RuntimeProfileConfiguration":
-        if self.runtime_mode not in {"paper", "demo", "live"}:
-            raise ValueError("runtime_mode must be paper, demo, or live.")
+        if self.runtime_mode not in RUNTIME_MODES:
+            raise ValueError("runtime_mode must be paper, demo, live, or production.")
         return self
 
 

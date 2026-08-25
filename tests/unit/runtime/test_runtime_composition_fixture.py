@@ -1,12 +1,13 @@
 import asyncio
 from decimal import Decimal
 
-from aurex.risk import RiskPolicy
 from runtime_composition_fixture import (
     RejectingAI,
     RuntimeCompositionFixture,
     StrategyPlugin,
 )
+
+from aurex.risk import RiskPolicy
 
 
 def test_fixture_plugin_discovery_enablement_and_xau_paper_cycle(tmp_path):

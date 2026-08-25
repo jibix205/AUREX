@@ -1,6 +1,9 @@
 """Dependency-injected assembly of Telegram operator services."""
 from dataclasses import dataclass
-from aurex.telegram import OperatorDashboardService,TelegramControlCenter
+
+from aurex.telegram import OperatorDashboardService, TelegramControlCenter
+
+
 @dataclass(frozen=True)
 class RuntimeOperatorServices:
  dashboards:OperatorDashboardService

@@ -1,7 +1,9 @@
 import asyncio
-from types import SimpleNamespace
+
 from aurex.telegram.control_center import TelegramControlCenter
 from aurex.telegram.navigation import NavigationManager
+
+
 class Dash:
  async def page(self,name):return type('P',(),{'render':lambda self:f'page:{name}'})()
 class Transport:

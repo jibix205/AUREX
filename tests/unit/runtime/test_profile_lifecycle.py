@@ -21,7 +21,7 @@ def profile() -> RuntimeProfileConfiguration:
         enabled_symbols=("XAUUSDC",),
         enabled_timeframes=(Timeframe.M5,),
         enabled_strategy_plugins=("gold_trend",),
-        risk_policy=RiskPolicy(risk_per_trade_percent=Decimal("1")),
+        risk_policy=RiskPolicy(risk_per_trade_percent=Decimal(1)),
         trading_schedule={},
         news_filter={},
         market_polling_interval=1,

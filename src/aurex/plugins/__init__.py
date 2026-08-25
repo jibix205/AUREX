@@ -1,5 +1,5 @@
-from aurex.plugins.models import PluginManifest,CompatibilityReport,PluginRecord
-from aurex.plugins.loader import PluginLoader,PluginCompatibilityChecker
-from aurex.plugins.registry import PluginRegistry
-from aurex.plugins.lifecycle import PluginLifecycleManager
 from aurex.plugins.integration import register_enabled_strategies
+from aurex.plugins.lifecycle import PluginLifecycleManager
+from aurex.plugins.loader import PluginCompatibilityChecker, PluginLoader
+from aurex.plugins.models import CompatibilityReport, PluginManifest, PluginRecord
+from aurex.plugins.registry import PluginRegistry

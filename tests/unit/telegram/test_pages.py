@@ -1,5 +1,8 @@
 import asyncio
+
 from aurex.telegram.pages import OperatorDashboardService
+
+
 class P:
  async def snapshot(self):return {'status':'running','health':'healthy'}
 def test_dashboard_pages_use_injected_provider_or_not_configured():

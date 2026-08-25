@@ -1,18 +1,20 @@
 """Deterministic M1 EMA pullback continuation strategy."""
 from dataclasses import dataclass
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.market.models import Timeframe
 from aurex.plugins import PluginManifest
-from aurex.strategy_data import IndicatorCalculator,SessionValidator,SpreadValidator
+from aurex.strategy_data import IndicatorCalculator, SessionValidator, SpreadValidator
+
 
 @dataclass(frozen=True)
 class EMAPullbackScalperConfiguration:
     atr_period:int=14
     minimum_atr:Decimal=Decimal('0.01')
-    stop_atr_multiplier:Decimal=Decimal('1')
-    reward_risk:Decimal=Decimal('2')
+    stop_atr_multiplier:Decimal=Decimal(1)
+    reward_risk:Decimal=Decimal(2)
     pullback_atr_multiple:Decimal=Decimal('0.5')
 
 class EMAPullbackScalper:

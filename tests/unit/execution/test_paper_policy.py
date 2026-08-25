@@ -1,8 +1,8 @@
 import asyncio
 from decimal import Decimal
+
 from aurex.execution.policy import PaperExecutionAdapter
-from aurex.execution.models import ExecutionRequest,OrderType
-from tests.unit.risk.test_sizing import request as risk_request
+
 
 def test_paper_policy_never_calls_broker_and_simulates_fill():
  async def run():

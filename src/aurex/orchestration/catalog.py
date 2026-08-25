@@ -1,6 +1,8 @@
 """Additive strategy metadata/catalog layer; no strategy execution behavior."""
 from dataclasses import dataclass
 from typing import Protocol
+
+
 @dataclass(frozen=True)
 class StrategyDescriptor:
  strategy_id:str;name:str;version:str;description:str;priority:int;enabled:bool;symbols:tuple[str,...];timeframes:tuple[str,...]

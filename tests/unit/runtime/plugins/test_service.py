@@ -1,7 +1,10 @@
 import asyncio
-from aurex.plugins import PluginCompatibilityChecker,PluginManifest,PluginRegistry
-from aurex.runtime.plugins import PluginDiscoveryService,RuntimeStrategyConfiguration
+
 from aurex.orchestration import StrategyRegistry
+from aurex.plugins import PluginCompatibilityChecker, PluginManifest, PluginRegistry
+from aurex.runtime.plugins import PluginDiscoveryService, RuntimeStrategyConfiguration
+
+
 class P:
  strategy_id='p';priority=1;manifest=PluginManifest(plugin_id='p',name='P',version='1',compatible_runtime_versions=('1.0.0',))
  async def initialize(self,c):return None

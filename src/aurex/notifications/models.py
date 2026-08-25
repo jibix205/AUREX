@@ -1,4 +1,6 @@
-from pydantic import BaseModel,ConfigDict
+from pydantic import BaseModel, ConfigDict
+
+
 class NotificationConfiguration(BaseModel):
  model_config=ConfigDict(frozen=True)
  enabled:bool=False

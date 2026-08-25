@@ -1,5 +1,8 @@
 import pytest
-from aurex.plugins import PluginManifest,PluginCompatibilityChecker,PluginRegistry
+
+from aurex.plugins import PluginCompatibilityChecker, PluginManifest, PluginRegistry
+
+
 class P:
  priority=1
  manifest=PluginManifest(plugin_id='p',name='P',version='1',compatible_runtime_versions=('1.0.0',))

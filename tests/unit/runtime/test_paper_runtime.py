@@ -3,10 +3,10 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from aurex.execution import ExecutionRequest, OrderType
 from aurex.core.contracts.ai_decision import DecisionScores, Recommendation
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.core.enums import AssetClass
+from aurex.execution import ExecutionRequest, OrderType
 from aurex.infrastructure.broker.models import SymbolCapabilities
 from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
@@ -95,11 +95,11 @@ def risk_request() -> RiskRequest:
             broker_symbol="EURUSD",
             asset_class=AssetClass.FOREX,
             tick_size=Decimal(".0001"),
-            tick_value=Decimal("10"),
+            tick_value=Decimal(10),
             digits=5,
             point=Decimal(".00001"),
             min_volume=Decimal(".01"),
-            max_volume=Decimal("100"),
+            max_volume=Decimal(100),
             volume_step=Decimal(".01"),
             trading_allowed=True,
         ),
@@ -110,15 +110,15 @@ def risk_request() -> RiskRequest:
 def risk_account() -> AccountRiskSnapshot:
     return AccountRiskSnapshot(
         account_id="demo",
-        balance=Decimal("10000"),
-        equity=Decimal("10000"),
-        free_margin=Decimal("9000"),
+        balance=Decimal(10000),
+        equity=Decimal(10000),
+        free_margin=Decimal(9000),
         used_margin=Decimal("0.10"),
-        daily_risk_used_percent=Decimal("0"),
-        weekly_loss_percent=Decimal("0"),
-        monthly_loss_percent=Decimal("0"),
-        peak_equity=Decimal("10000"),
-        floating_drawdown_percent=Decimal("0"),
+        daily_risk_used_percent=Decimal(0),
+        weekly_loss_percent=Decimal(0),
+        monthly_loss_percent=Decimal(0),
+        peak_equity=Decimal(10000),
+        floating_drawdown_percent=Decimal(0),
     )
 
 
@@ -155,15 +155,15 @@ def test_paper_runtime_terminal_outcomes_persist_refresh_and_notify(tmp_path: Pa
                     symbol="XAUUSDC",
                     strategy_id="strategy-a",
                     opened_at=now,
-                    entry=Decimal("100"),
+                    entry=Decimal(100),
                     volume=Decimal("0.10"),
                 )
             )
             await services.tracker.terminal(
                 trade_id,
-                Decimal("101"),
-                Decimal("1") if outcome != "stop_loss" else Decimal("-1"),
-                Decimal("1"),
+                Decimal(101),
+                Decimal(1) if outcome != "stop_loss" else Decimal(-1),
+                Decimal(1),
                 outcome,
                 now,
                 "corr",

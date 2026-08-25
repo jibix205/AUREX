@@ -1,7 +1,8 @@
-from dataclasses import dataclass
-from decimal import Decimal
-from pydantic import BaseModel,ConfigDict,Field
+from pydantic import BaseModel, ConfigDict, Field
+
 from aurex.core.contracts.strategy import TradeProposal
+
+
 class TradeProposalScore(BaseModel): model_config=ConfigDict(frozen=True);proposal:TradeProposal;score:float=Field(ge=0,le=100);factors:dict[str,float]
 class ConflictResolution(BaseModel): model_config=ConfigDict(frozen=True);symbol:str;winner:TradeProposal;rejected:tuple[TradeProposal,...];reason:str
 class ProposalRanking(BaseModel): model_config=ConfigDict(frozen=True);scores:tuple[TradeProposalScore,...]

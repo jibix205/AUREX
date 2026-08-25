@@ -1,7 +1,10 @@
 """Profile-driven composition of public trading runtime services."""
 from dataclasses import dataclass
+
 from aurex.runtime.bootstrap_composition import RuntimeBootstrapComposer
-from aurex.runtime.plugins import PluginDiscoveryService,RuntimeStrategyConfiguration
+from aurex.runtime.plugins import PluginDiscoveryService
+
+
 @dataclass(frozen=True)
 class TradingRuntimeServices:
  plugin_service:PluginDiscoveryService

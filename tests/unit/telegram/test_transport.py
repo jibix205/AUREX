@@ -1,7 +1,10 @@
 import asyncio
+
 import pytest
 
 from aurex.telegram.transport import TelegramBotTransport, TelegramTransportError, _http_timeout
+
+
 class Secrets:
  def retrieve(self,key):return 'token'
 class Client:

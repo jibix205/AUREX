@@ -1,5 +1,8 @@
 from collections.abc import Callable
-from aurex.telegram.models import TelegramCommand,TelegramResponse
+
+from aurex.telegram.models import TelegramCommand, TelegramResponse
+
+
 class CommandDispatcher:
  def __init__(self):self._handlers:dict[str,Callable[[TelegramCommand],TelegramResponse]]={}
  def register(self,command:str,handler:Callable[[TelegramCommand],TelegramResponse])->None:self._handlers[command]=handler

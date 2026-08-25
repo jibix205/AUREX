@@ -1,12 +1,15 @@
 import inspect
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from time import perf_counter
-from aurex.app.models import RuntimeComponent,RuntimeSnapshot,RuntimeStatus
-from aurex.core.events import DomainEvent,EventType
+
+from aurex.app.models import RuntimeComponent, RuntimeSnapshot, RuntimeStatus
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
+
+
 class ApplicationBootstrap:
  """Dependency-injected composition root; it contains no broker/business implementation."""
  def __init__(self,components:dict[str,object],events:EventBus,knowledge:KnowledgeBaseRepository,metrics:MetricsRegistry,version:str='1.0.0'):

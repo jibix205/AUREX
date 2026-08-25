@@ -1,12 +1,15 @@
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from time import perf_counter
-from aurex.core.events import DomainEvent,EventType
+
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.news.models import *
 from aurex.news.provider import NewsProvider
 from aurex.observability import MetricsRegistry
+
+
 class NewsIntelligenceEngine:
  def __init__(self,provider:NewsProvider,events:EventBus,knowledge:KnowledgeBaseRepository,metrics:MetricsRegistry,policy:NewsPolicy)->None:self.provider,self.events,self.knowledge,self.metrics,self.policy=provider,events,knowledge,metrics,policy;self._blackout=False
  async def refresh(self,account_id:str|None=None)->NewsSnapshot:

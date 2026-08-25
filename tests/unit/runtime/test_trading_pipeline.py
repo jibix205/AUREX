@@ -1,9 +1,12 @@
 import asyncio
 from decimal import Decimal
 from types import SimpleNamespace
+
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.risk.models import RiskPolicy, SizingMode
 from aurex.runtime.trading_pipeline import RuntimeTradingPipeline
+
+
 class E:
  async def publish(self,e):pass
 class Plugin:
@@ -47,10 +50,10 @@ def test_manual_risk_rejection_reports_safe_lot():
   rejected=SimpleNamespace(approved=False,rejection_reasons=('max_risk_per_trade',),explanation='risk rejected')
   ai=SimpleNamespace(evaluate=lambda *args: asyncio.sleep(0,result=decision))
   risk_engine=SimpleNamespace(evaluate=lambda *args: asyncio.sleep(0,result=rejected))
-  symbol=SimpleNamespace(tick_size=Decimal('1'),tick_value=Decimal('10'),volume_step=Decimal('0.01'),min_volume=Decimal('0.01'),max_volume=Decimal('200'))
-  request=SimpleNamespace(symbol=symbol,entry_price=Decimal('100'),stop_loss=Decimal('90'))
-  account=SimpleNamespace(balance=Decimal('1000'),daily_risk_used_percent=Decimal('0'))
-  policy=RiskPolicy(sizing_mode=SizingMode.FIXED_LOT,fixed_lot=Decimal('0.02'),risk_per_trade_percent=Decimal('2'))
+  symbol=SimpleNamespace(tick_size=Decimal(1),tick_value=Decimal(10),volume_step=Decimal('0.01'),min_volume=Decimal('0.01'),max_volume=Decimal(200))
+  request=SimpleNamespace(symbol=symbol,entry_price=Decimal(100),stop_loss=Decimal(90))
+  account=SimpleNamespace(balance=Decimal(1000),daily_risk_used_percent=Decimal(0))
+  policy=RiskPolicy(sizing_mode=SizingMode.FIXED_LOT,fixed_lot=Decimal('0.02'),risk_per_trade_percent=Decimal(2))
   pipe=RuntimeTradingPipeline(Plugins(),C(),N(),A(),ai,risk_engine,None,lambda *x: asyncio.sleep(0,result={'correlation_id':'c'}),lambda *x:(request,account,policy),lambda *x:'e',E())
   proposal=TradeProposal(strategy_id='manual',symbol='BTCUSDC',direction='SELL',rationale='operator',confidence_hint=.5,entry_price=100,stop_loss=90,take_profit=80,metadata={'lot_multiplier':'25'})
   result=await pipe.execute_manual(proposal)

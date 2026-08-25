@@ -1,5 +1,7 @@
 """Read-only dashboard DTO built only from injected public providers."""
 from dataclasses import dataclass
+
+
 @dataclass(frozen=True)
 class RuntimeStatusView:
  connection:bool;broker:str|None;account:str|None;mode:str|None;enabled_strategies:tuple[str,...];enabled_symbols:tuple[str,...];scheduler_status:str;health_status:str;last_error:str|None=None

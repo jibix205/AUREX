@@ -1,16 +1,18 @@
 """Trade Lifecycle Engine; manages existing positions through UniversalExecutionEngine only."""
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
-from time import perf_counter
-from aurex.core.events import DomainEvent,EventType
+
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.execution import UniversalExecutionEngine
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
-from aurex.lifecycle import breakeven,trailing,scaling
+from aurex.lifecycle import breakeven, scaling, trailing
 from aurex.lifecycle.models import *
 from aurex.lifecycle.monitor import LifecycleMonitor
 from aurex.observability import MetricsRegistry
+
+
 class TradeLifecycleEngine:
  def __init__(self,execution:UniversalExecutionEngine,events:EventBus,knowledge:KnowledgeBaseRepository,metrics:MetricsRegistry,monitor:LifecycleMonitor|None=None)->None:
   self._execution,self._events,self._knowledge,self._metrics,self._monitor=execution,events,knowledge,metrics,monitor or LifecycleMonitor();self._states:dict[str,PositionLifecycleState]={};self._be:dict[str,BreakEvenState]={};self._trail:dict[str,TrailingStopState]={};self._partial:dict[str,PartialCloseState]={};self._scale:dict[str,ScalingState]={}

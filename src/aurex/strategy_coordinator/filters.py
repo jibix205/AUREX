@@ -1,4 +1,6 @@
-from datetime import UTC,datetime,timedelta
+from datetime import UTC, datetime, timedelta
+
+
 class ProposalFilter:
  def __init__(self,max_age=timedelta(minutes=5)):self.max_age=max_age
  def reason(self,p,seen):

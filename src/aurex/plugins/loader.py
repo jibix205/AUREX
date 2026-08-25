@@ -1,5 +1,8 @@
 from importlib.metadata import entry_points
-from aurex.plugins.models import PluginManifest,CompatibilityReport
+
+from aurex.plugins.models import CompatibilityReport, PluginManifest
+
+
 class PluginCompatibilityChecker:
  def __init__(self,runtime_version='1.0.0',api_version='1'):self.runtime_version,self.api_version=runtime_version,api_version
  def check(self,manifest,installed=()):

@@ -2,6 +2,8 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+
+
 class ConversationState(StrEnum):
     IDLE='idle'
     LOGIN_ACCOUNT='login_account'

@@ -1,5 +1,7 @@
 from aurex.ai_adaptive import *
 from aurex.core.contracts.strategy import TradeProposal
+
+
 def p(id,c=.5):return TradeProposal(strategy_id=id,symbol='XAUUSDC',direction='BUY',rationale='x',confidence_hint=c)
 def test_adaptive_bonus_penalty_ranking_and_limit():
  h=AdaptiveHistory(HistoricalStrategySnapshot(performances=(HistoricalStrategyPerformance(strategy_id='win',total_proposals=30,profitability_score=.8,winning_streak=3),HistoricalStrategyPerformance(strategy_id='loss',total_proposals=30,profitability_score=.2,losing_streak=3))))

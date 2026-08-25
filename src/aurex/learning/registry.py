@@ -1,4 +1,6 @@
-from aurex.learning.models import ModelMetadata,ModelVersion,TrainingConfiguration
+from aurex.learning.models import ModelMetadata, TrainingConfiguration
+
+
 class LearningRegistry:
  def __init__(self):self.models={};self.configurations={}
  def register_model(self,metadata:ModelMetadata):

@@ -139,7 +139,7 @@ class AurexEntityExtractor:
                 target = None
         multiplier = None
         if any(word_match(normalized, item) for item in ("twice", "double")):
-            multiplier = Decimal("2")
+            multiplier = Decimal(2)
         else:
             multiple = re.search(r"\b([0-9]+(?:\.[0-9]+)?)\s*x\b", normalized)
             if multiple:
@@ -763,7 +763,7 @@ class AurexConversationAssistant:
                     action,
                     markup=main_menu(),
                 )
-            if requested < Decimal("0.01") or requested > Decimal("5"):
+            if requested < Decimal("0.01") or requested > Decimal(5):
                 return AssistantResponse(
                     "<b>Risk change rejected</b>\n\nRisk per trade must be between 0.01% and 5%.",
                     action,

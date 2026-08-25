@@ -1,9 +1,20 @@
 import asyncio
-from datetime import UTC,datetime
-from aurex.infrastructure.database import KnowledgeBaseRepository,SQLiteDatabase
+from datetime import UTC, datetime
+
+from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
-from aurex.learning import AILearningEngine,ModelMetadata,ModelVersion,TrainingConfiguration,TrainingResult,TrainingStatus,EvaluationMetrics
+from aurex.learning import (
+ AILearningEngine,
+ EvaluationMetrics,
+ ModelMetadata,
+ ModelVersion,
+ TrainingConfiguration,
+ TrainingResult,
+ TrainingStatus,
+)
 from aurex.observability import MetricsRegistry
+
+
 def test_dataset_duplicate_snapshot_and_registry(tmp_path):
  async def run():
   db=SQLiteDatabase(tmp_path/'l.db');db.migrate();events=[]

@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+.pytest_tmp/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
@@ -35,10 +36,12 @@ dist/
 *.sqlite3
 *.log
 /mt5/
+/tools/tradingview_adapter/node_modules/
 /AUREX_Gold_M1_Scalper.txt
 /AUREX_M1_Scalper_FixedLot_005_v230.txt
 /AUREX_XAU_M1_Institutional_Manager.txt
 /tmp_*_output.txt
+/reports/
 
 # IDE / OS
 .vscode/

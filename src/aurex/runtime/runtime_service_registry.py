@@ -1,6 +1,8 @@
 """Registers deterministic runtime handlers via the public composer."""
-from aurex.runtime.models import ServiceRegistration,ScheduleType
+from aurex.runtime.models import ScheduleType, ServiceRegistration
 from aurex.scheduler import SchedulerPriority
+
+
 class DefaultRuntimeServiceRegistry:
  def __init__(self,registry):self.registry=registry
  def register(self,handlers):

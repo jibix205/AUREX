@@ -1,18 +1,21 @@
 """Coordinates strategies through AI, risk, and execution without analysis or broker access."""
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from time import perf_counter
+
 from aurex.ai import DeterministicAIDecisionEngine
 from aurex.core.contracts.strategy import TradeProposal
-from aurex.core.events import DomainEvent,EventType
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
-from aurex.execution import ExecutionRequest,OrderType,UniversalExecutionEngine
+from aurex.execution import ExecutionRequest, OrderType, UniversalExecutionEngine
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
 from aurex.orchestration.models import OrchestrationContext
 from aurex.orchestration.registry import StrategyRegistry
-from aurex.risk import InstitutionalRiskEngine,RiskRequest
+from aurex.risk import InstitutionalRiskEngine, RiskRequest
+
+
 class StrategyOrchestrationEngine:
  def __init__(self,registry:StrategyRegistry,ai:DeterministicAIDecisionEngine,risk:InstitutionalRiskEngine,execution:UniversalExecutionEngine,events:EventBus,knowledge:KnowledgeBaseRepository,metrics:MetricsRegistry)->None:self.registry,self.ai,self.risk,self.execution,self.events,self.knowledge,self.metrics=registry,ai,risk,execution,events,knowledge,metrics;self._seen:set[tuple[str,str,str]] = set()
  async def run(self,ctx:OrchestrationContext)->list[str]:

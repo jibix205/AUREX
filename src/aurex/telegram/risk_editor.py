@@ -1,5 +1,7 @@
 """Validated risk policy editing through RuntimeProfileService."""
 from aurex.risk import RiskPolicy
+
+
 class TelegramRiskProfileEditor:
  def __init__(self,profile_editor):self.profile_editor=profile_editor
  def view(self):

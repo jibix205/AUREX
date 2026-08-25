@@ -9,7 +9,7 @@ from aurex.market.validation import TickValidator
 
 
 def tick(at: datetime, bid: str = "100", ask: str = "101") -> Tick:
-    return Tick(symbol="XAUUSD", timestamp=at, bid=Decimal(bid), ask=Decimal(ask), volume=Decimal("1"))
+    return Tick(symbol="XAUUSD", timestamp=at, bid=Decimal(bid), ask=Decimal(ask), volume=Decimal(1))
 
 
 def test_rejects_duplicate_and_out_of_order_ticks() -> None:
@@ -32,6 +32,6 @@ def test_candle_manager_completes_previous_bar_and_accumulates_volume() -> None:
     manager.ingest(tick(datetime(2026, 1, 1, 0, 0, 40, tzinfo=UTC), "103", "105"))
     completed = manager.ingest(tick(datetime(2026, 1, 1, 0, 1, 0, tzinfo=UTC), "104", "106"))
     assert len(completed) == 1
-    assert completed[0].open == Decimal("101")
-    assert completed[0].high == Decimal("104")
-    assert completed[0].volume == Decimal("2")
+    assert completed[0].open == Decimal(101)
+    assert completed[0].high == Decimal(104)
+    assert completed[0].volume == Decimal(2)

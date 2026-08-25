@@ -10,7 +10,7 @@ from aurex.market.models import Candle, Timeframe
 def candles():
     start = datetime(2026, 1, 1, tzinfo=UTC)
     values = []
-    price = Decimal("2000")
+    price = Decimal(2000)
     for index in range(220):
         movement = Decimal("1.2") if index % 5 else Decimal("-0.45")
         opened = price

@@ -45,7 +45,7 @@ class Tick(BaseModel):
     timestamp: datetime
     bid: Decimal = Field(gt=0)
     ask: Decimal = Field(gt=0)
-    volume: Decimal = Field(default=Decimal("0"), ge=0)
+    volume: Decimal = Field(default=Decimal(0), ge=0)
 
     @model_validator(mode="after")
     def validate_spread(self) -> "Tick":
@@ -70,7 +70,7 @@ class Candle(BaseModel):
     high: Decimal = Field(gt=0)
     low: Decimal = Field(gt=0)
     close: Decimal = Field(gt=0)
-    volume: Decimal = Field(default=Decimal("0"), ge=0)
+    volume: Decimal = Field(default=Decimal(0), ge=0)
 
     @model_validator(mode="after")
     def validate_ohlc(self) -> "Candle":

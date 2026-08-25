@@ -34,13 +34,27 @@ class MT5Gateway(Protocol):
 class OfficialMT5Gateway:
     """Thin lazy wrapper around the optional official MetaTrader5 package."""
 
-    def __init__(self, terminal_path: str | Path | None = None) -> None:
+    DEFAULT_TIMEOUT_MS = 120_000
+
+    def __init__(
+        self,
+        terminal_path: str | Path | None = None,
+        *,
+        login: int | None = None,
+        password: str | None = None,
+        server: str | None = None,
+        timeout_ms: int = DEFAULT_TIMEOUT_MS,
+    ) -> None:
         try:
             import MetaTrader5 as mt5  # type: ignore[import-not-found]
         except ImportError as error:
             raise RuntimeError("Install AUREX with the 'mt5' optional dependency on the Windows VPS.") from error
         self._mt5 = mt5
         self._terminal_path = Path(terminal_path) if terminal_path else None
+        self._login = login
+        self._password = password
+        self._server = server
+        self._timeout_ms = timeout_ms
 
     @staticmethod
     def _mapping(value: Any) -> Mapping[str, Any] | None:
@@ -53,12 +67,15 @@ class OfficialMT5Gateway:
         return value._asdict() if hasattr(value, "_asdict") else dict(value)
 
     def initialize(self) -> bool:
-        if self._terminal_path is None:
-            return bool(self._mt5.initialize())
-        return bool(self._mt5.initialize(path=str(self._terminal_path)))
+        values: dict[str, Any] = {"timeout": self._timeout_ms}
+        if self._terminal_path is not None:
+            values["path"] = str(self._terminal_path)
+        if self._login is not None and self._password and self._server:
+            values.update(login=self._login, password=self._password, server=self._server)
+        return bool(self._mt5.initialize(**values))
 
     def initialize_account(self, login: int, password: str, server: str) -> bool:
-        values = {"login": login, "password": password, "server": server}
+        values = {"login": login, "password": password, "server": server, "timeout": self._timeout_ms}
         if self._terminal_path is not None:
             values["path"] = str(self._terminal_path)
         return bool(self._mt5.initialize(**values))

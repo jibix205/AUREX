@@ -71,8 +71,8 @@ class ReportingService:
             entry=trade.entry,
             exit=trade.exit,
             volume=trade.volume,
-            profit=trade.profit or Decimal("0"),
-            reward_risk=trade.rr or Decimal("0"),
+            profit=trade.profit or Decimal(0),
+            reward_risk=trade.rr or Decimal(0),
             outcome=trade.outcome,
             timeframe=outcome.timeframe,
             session=outcome.session,
@@ -106,27 +106,27 @@ class ReportingService:
     @staticmethod
     def _performance(outcomes: Iterable[TradeOutcome]) -> PaperPerformanceReport:
         items = tuple(outcomes)
-        profits = tuple(item.trade.profit or Decimal("0") for item in items)
+        profits = tuple(item.trade.profit or Decimal(0) for item in items)
         wins = tuple(value for value in profits if value > 0)
         losses = tuple(value for value in profits if value < 0)
-        reward_risk = tuple(item.trade.rr or Decimal("0") for item in items)
+        reward_risk = tuple(item.trade.rr or Decimal(0) for item in items)
         return PaperPerformanceReport(
             trades=len(items),
             wins=len(wins),
             losses=len(losses),
-            net_profit=sum(profits, Decimal("0")),
+            net_profit=sum(profits, Decimal(0)),
             win_rate=(len(wins) / len(items)) if items else 0,
-            average_reward_risk=float(sum(reward_risk, Decimal("0")) / len(items)) if items else 0,
+            average_reward_risk=float(sum(reward_risk, Decimal(0)) / len(items)) if items else 0,
         )
 
     @staticmethod
     def _drawdown(outcomes: tuple[TradeOutcome, ...]) -> DrawdownReport:
-        equity = Decimal("0")
-        peak = Decimal("0")
-        drawdown = Decimal("0")
+        equity = Decimal(0)
+        peak = Decimal(0)
+        drawdown = Decimal(0)
         curve = []
         for outcome in sorted(outcomes, key=lambda item: item.trade.closed_at or item.trade.opened_at):
-            equity += outcome.trade.profit or Decimal("0")
+            equity += outcome.trade.profit or Decimal(0)
             peak = max(peak, equity)
             drawdown = max(drawdown, peak - equity)
             curve.append(equity)

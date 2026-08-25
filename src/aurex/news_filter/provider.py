@@ -1,5 +1,6 @@
 from typing import Protocol
-from aurex.news_filter.models import NewsEvent
+
+
 class NewsCalendarProvider(Protocol):
  def events(self): ...
 class InMemoryNewsCalendarProvider:

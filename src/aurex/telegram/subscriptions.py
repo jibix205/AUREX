@@ -1,5 +1,7 @@
 """Compatibility event subscriber routed through the unified notification sender."""
 from aurex.telegram.models import TelegramNotification
+
+
 class EventNotificationSubscriber:
  """Deprecated compatibility shim; production uses notifications.NotificationSubscriber."""
  def __init__(self,notifications):self.notifications=notifications

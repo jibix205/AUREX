@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from aurex.core.enums import AssetClass
@@ -15,6 +16,8 @@ class ConnectionDiagnostics(BaseModel):
     latency_ms: float | None = Field(default=None, ge=0)
     platform: str | None = None
     platform_version: str | None = None
+    trading_allowed: bool | None = None
+    expert_trading_allowed: bool | None = None
 
 
 class AccountCapabilities(BaseModel):

@@ -1,8 +1,8 @@
 """First broker plugin: discovery-focused MetaTrader 5 adapter."""
 
-from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from time import perf_counter
 from typing import Any
 
@@ -10,7 +10,11 @@ from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.infrastructure.broker.gateway import MT5Gateway
 from aurex.infrastructure.broker.models import (
-    AccountCapabilities, BrokerCapabilityReport, ConnectionDiagnostics, SymbolCapabilities, TradingSession,
+    AccountCapabilities,
+    BrokerCapabilityReport,
+    ConnectionDiagnostics,
+    SymbolCapabilities,
+    TradingSession,
 )
 from aurex.infrastructure.broker.symbol_engine import UniversalSymbolEngine
 from aurex.infrastructure.database import KnowledgeBaseRepository
@@ -84,14 +88,43 @@ class MT5BrokerAdapter:
         return dict(self._gateway.cancel_order(order_id))
 
     async def positions(self, account_id: str) -> list[dict[str, object]]:
+        self._ensure_live_connection()
         return [dict(item) for item in self._gateway.positions()]
 
     async def orders(self, account_id: str) -> list[dict[str, object]]:
+        self._ensure_live_connection()
         return [dict(item) for item in self._gateway.orders()]
 
     async def history_deals(self, started_at: datetime) -> list[dict[str, object]]:
+        self._ensure_live_connection()
         provider = getattr(self._gateway, "history_deals", None)
         return [] if provider is None else [dict(item) for item in provider(started_at)]
+
+    async def probe_symbol(self, broker_symbol: str) -> dict[str, object]:
+        """Select and quote one symbol without invoking any trade API."""
+        self._ensure_live_connection()
+        started = perf_counter()
+        selected = bool(self._gateway.select_symbol(broker_symbol))
+        tick = self._gateway.market_tick(broker_symbol) if selected else None
+        return {
+            "broker_symbol": broker_symbol,
+            "selected": selected,
+            "tick": dict(tick) if tick else None,
+            "latency_ms": (perf_counter() - started) * 1000,
+        }
+
+    def _ensure_live_connection(self) -> None:
+        """Fail closed when the terminal disappears after initial connect."""
+        if not self._connected:
+            raise ConnectionError("MT5 adapter is disconnected.")
+        try:
+            terminal = self._gateway.terminal_info()
+        except Exception as error:
+            self._connected = False
+            raise ConnectionError("MT5 terminal health check failed.") from error
+        if terminal is None:
+            self._connected = False
+            raise ConnectionError("MT5 terminal is no longer available.")
 
     async def disconnect(self) -> None:
         """Close MT5 gateway and publish an auditable disconnection event."""
@@ -118,8 +151,18 @@ class MT5BrokerAdapter:
             broker_name=str(account.get("company") or terminal.get("company") or "Unknown"),
             broker_server=str(account.get("server") or "Unknown"),
             broker_version=self._string(terminal.get("build")) or self._string(terminal.get("version")),
-            connection=ConnectionDiagnostics(connected=True, latency_ms=latency,
-                platform=self._string(terminal.get("name")) or "MetaTrader 5", platform_version=self._string(terminal.get("build"))),
+            connection=ConnectionDiagnostics(
+                connected=True,
+                latency_ms=latency,
+                platform=self._string(terminal.get("name")) or "MetaTrader 5",
+                platform_version=self._string(terminal.get("build")),
+                trading_allowed=(bool(terminal["trade_allowed"]) if "trade_allowed" in terminal else None),
+                expert_trading_allowed=(
+                    not bool(terminal["tradeapi_disabled"])
+                    if "tradeapi_disabled" in terminal
+                    else None
+                ),
+            ),
             account=self._build_account(account), symbols=symbols,
         )
         self._metrics.gauge("broker.mt5.discovery_latency_ms", latency)
@@ -215,7 +258,7 @@ class MT5BrokerAdapter:
         spread = abs(Decimal(str(tick.get("ask") or price)) - Decimal(str(tick.get("bid") or price)))
         broker_minimum = Decimal(request.symbol.stops_level or 0) * point
         freeze_minimum = Decimal(request.symbol.freeze_level or 0) * point
-        minimum_distance = max(broker_minimum, freeze_minimum, spread + point * Decimal("20"), point * Decimal("100"))
+        minimum_distance = max(broker_minimum, freeze_minimum, spread + point * Decimal(20), point * Decimal(100))
         stop_loss = Decimal(str(request.risk_decision.validated_stop_loss))
         take_profit = Decimal(str(request.risk_decision.validated_take_profit))
         buy = str(request.order_type) == "buy"

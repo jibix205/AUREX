@@ -1,7 +1,11 @@
-from datetime import datetime,timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
-from pydantic import BaseModel,ConfigDict,Field
+
+from pydantic import BaseModel, ConfigDict
+
 from aurex.core.contracts.strategy import TradeProposal
+
+
 class NewsPriority(StrEnum): LOW='low';MEDIUM='medium';HIGH='high';CRITICAL='critical'
 class NewsCategory(StrEnum): INTEREST_RATES='interest_rates';CPI='cpi';PPI='ppi';NFP='nfp';GDP='gdp';FOMC='fomc';CENTRAL_BANK_SPEECH='central_bank_speech';EMPLOYMENT='employment';INFLATION='inflation';RETAIL_SALES='retail_sales';PMI='pmi';MANUFACTURING='manufacturing';SERVICES='services';OTHER='other'
 class NewsEvent(BaseModel): model_config=ConfigDict(frozen=True);event_id:str;timestamp:datetime;currency:str;priority:NewsPriority;category:NewsCategory;title:str

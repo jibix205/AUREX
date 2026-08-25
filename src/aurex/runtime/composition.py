@@ -1,7 +1,9 @@
 """Final runtime composition gate using existing public services only."""
 from dataclasses import dataclass
+
 from aurex.plugins import PluginLoader, PluginRegistry, register_enabled_strategies
 from aurex.runtime.profile import RuntimeProfileConfiguration
+
 
 @dataclass(frozen=True)
 class RuntimeCompositionReport:

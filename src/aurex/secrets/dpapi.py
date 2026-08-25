@@ -9,6 +9,7 @@ import os
 from ctypes import wintypes
 from pathlib import Path
 
+
 class DPAPIUnavailableError(RuntimeError): pass
 
 class _DATA_BLOB(ctypes.Structure):

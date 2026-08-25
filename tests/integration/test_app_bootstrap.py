@@ -1,9 +1,12 @@
 import asyncio
 from pathlib import Path
-from aurex.app import ApplicationBootstrap,RuntimeStatus
-from aurex.infrastructure.database import KnowledgeBaseRepository,SQLiteDatabase
+
+from aurex.app import ApplicationBootstrap, RuntimeStatus
+from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
+
+
 class Component:
  def __init__(self):self.calls=[]
  async def initialize(self):self.calls.append('initialize')

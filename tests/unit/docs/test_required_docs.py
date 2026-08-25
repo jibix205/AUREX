@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 REQUIRED_DOCS = (
     "README.md",
     "INSTALL.md",

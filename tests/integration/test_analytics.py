@@ -1,10 +1,13 @@
 import asyncio
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from pathlib import Path
+
 from aurex.analytics import AnalyticsEngine
-from aurex.infrastructure.database import KnowledgeBaseRepository,SQLiteDatabase
+from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
+
+
 def test_analytics_reads_history_and_persists_snapshot(tmp_path:Path):
  async def run():
   db=SQLiteDatabase(tmp_path/'a.db');db.migrate();repo=KnowledgeBaseRepository(db);now=datetime.now(UTC)

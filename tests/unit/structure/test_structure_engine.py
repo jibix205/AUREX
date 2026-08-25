@@ -14,7 +14,7 @@ from aurex.structure import MarketStructureEngine, TrendState
 
 def candle(index: int, high: str, low: str, close: str = "2") -> Candle:
     return Candle(symbol="EURUSD", timeframe=Timeframe.M1, open_time=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=index),
-                  open=Decimal("2"), high=Decimal(high), low=Decimal(low), close=Decimal(close), volume=Decimal("1"))
+                  open=Decimal(2), high=Decimal(high), low=Decimal(low), close=Decimal(close), volume=Decimal(1))
 
 
 def test_requires_strictly_ordered_completed_candles(tmp_path: Path) -> None:

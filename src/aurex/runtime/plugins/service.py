@@ -1,6 +1,9 @@
-from datetime import UTC,datetime
+from datetime import UTC, datetime
+
 from aurex.core.events import DomainEvent
 from aurex.core.utilities.identifiers import new_correlation_id
+
+
 class PluginDiscoveryService:
  def __init__(self,loader,registry,strategy_registry,events=None,metrics=None):self.loader,self.registry,self.strategies,self.events,self.metrics=loader,registry,strategy_registry,events,metrics
  async def load(self,configuration):

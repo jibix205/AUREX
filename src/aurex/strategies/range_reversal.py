@@ -1,14 +1,17 @@
 """Deterministic range-boundary rejection reversal strategy."""
 from dataclasses import dataclass
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.market.models import Timeframe
 from aurex.plugins import PluginManifest
-from aurex.strategy_data import IndicatorCalculator,SessionValidator,SpreadValidator
+from aurex.strategy_data import IndicatorCalculator, SpreadValidator
+
+
 @dataclass(frozen=True)
 class RangeReversalConfiguration:
- atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');reward_risk:Decimal=Decimal('2');range_bars:int=20
+ atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');reward_risk:Decimal=Decimal(2);range_bars:int=20
 class RangeReversalStrategy:
  strategy_id='range_reversal';priority=65;name='Range Reversal';version='1.0.0';description='Range boundary sweep and rejection reversal with structure confirmation.'
  manifest=PluginManifest(plugin_id=strategy_id,name=name,version=version,author='AUREX',description=description,compatible_runtime_versions=('1.0.0',),supported_symbols=('XAUUSDC','BTCUSDC'),supported_timeframes=('M1',),supported_execution_modes=('paper','demo','live'),enabled_by_default=False)

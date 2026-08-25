@@ -1,5 +1,8 @@
 from decimal import Decimal
+
 from aurex.strategy_data.models import *
+
+
 class StrategyMarketDataProvider:
  """Read-only strategy data facade built from public cache/snapshot providers."""
  def __init__(self,cache,market_status,structure_state,session_provider=None):self.cache,self._market_status,self._structure_state,self._session_provider=cache,market_status,structure_state,session_provider

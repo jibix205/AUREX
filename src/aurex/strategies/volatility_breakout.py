@@ -1,14 +1,17 @@
 """Deterministic volatility expansion breakout continuation strategy."""
 from dataclasses import dataclass
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.market.models import Timeframe
 from aurex.plugins import PluginManifest
-from aurex.strategy_data import IndicatorCalculator,SpreadValidator
+from aurex.strategy_data import IndicatorCalculator, SpreadValidator
+
+
 @dataclass(frozen=True)
 class VolatilityBreakoutConfiguration:
- atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');minimum_expansion:Decimal=Decimal('1.3');reward_risk:Decimal=Decimal('2');range_bars:int=10
+ atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');minimum_expansion:Decimal=Decimal('1.3');reward_risk:Decimal=Decimal(2);range_bars:int=10
 class VolatilityBreakoutStrategy:
  strategy_id='volatility_breakout';priority=60;name='Volatility Breakout';version='1.0.0';description='M1 volatility expansion breakout with multi-timeframe trend alignment.'
  manifest=PluginManifest(plugin_id=strategy_id,name=name,version=version,author='AUREX',description=description,compatible_runtime_versions=('1.0.0',),supported_symbols=('XAUUSDC','BTCUSDC'),supported_timeframes=('M1',),supported_execution_modes=('paper','demo','live'),enabled_by_default=False)
@@ -26,7 +29,7 @@ class VolatilityBreakoutStrategy:
   if not session_ok or not SpreadValidator().allowed(symbol,tick.spread,caps.point):return None
   m1=p.candles(symbol,Timeframe.M1,240);m5=p.candles(symbol,Timeframe.M5,205);h1=p.candles(symbol,Timeframe.H1,205);h4=p.candles(symbol,Timeframe.H4,205);d1=p.candles(symbol,Timeframe.D1,205);structure=p.market_structure(symbol,Timeframe.M15)
   if min(len(m1),len(m5),len(h1),len(h4),len(d1))<205 or not structure:return None
-  closes=[x.close for x in m1];e20=IndicatorCalculator.ema(closes,20);e50=IndicatorCalculator.ema(closes,50);e200=IndicatorCalculator.ema(closes,200);atr=IndicatorCalculator.atr(m1,self.configuration.atr_period);historical=[IndicatorCalculator.atr(m1[:-i],self.configuration.atr_period) for i in range(1,11)];avg=sum((x for x in historical if x),Decimal('0'))/Decimal(len([x for x in historical if x]));rsi=IndicatorCalculator.rsi(closes,14);h1ema=IndicatorCalculator.ema([x.close for x in h1],200);h4ema=IndicatorCalculator.ema([x.close for x in h4],200);d1ema=IndicatorCalculator.ema([x.close for x in d1],200)
+  closes=[x.close for x in m1];e20=IndicatorCalculator.ema(closes,20);e50=IndicatorCalculator.ema(closes,50);e200=IndicatorCalculator.ema(closes,200);atr=IndicatorCalculator.atr(m1,self.configuration.atr_period);historical=[IndicatorCalculator.atr(m1[:-i],self.configuration.atr_period) for i in range(1,11)];avg=sum((x for x in historical if x),Decimal(0))/Decimal(len([x for x in historical if x]));rsi=IndicatorCalculator.rsi(closes,14);h1ema=IndicatorCalculator.ema([x.close for x in h1],200);h4ema=IndicatorCalculator.ema([x.close for x in h4],200);d1ema=IndicatorCalculator.ema([x.close for x in d1],200)
   if None in (e20,e50,e200,atr,rsi,h1ema,h4ema,d1ema) or not avg or atr<self.configuration.minimum_atr:return None
   last,prior=m1[-1],m1[-2];range_high=max(x.high for x in m1[-self.configuration.range_bars-1:-1]);range_low=min(x.low for x in m1[-self.configuration.range_bars-1:-1]);price=(tick.bid+tick.ask)/Decimal(2);trend=str(structure.trend);expansion=atr/avg
   buy=expansion>=self.configuration.minimum_expansion and h1[-1].close>h1ema and h4[-1].close>h4ema and d1[-1].close>d1ema and trend=='bullish' and last.close>range_high and last.close>last.open and last.close>prior.high and rsi>60 and e20>e50>e200

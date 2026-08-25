@@ -1,5 +1,7 @@
 """Legacy compatibility router; production uses TelegramControlCenter."""
 from aurex.telegram.ui import main_menu
+
+
 class TelegramCallbackRouter:
  def __init__(self,dashboards,controls,transport):self.dashboards,self.controls,self.transport=dashboards,controls,transport
  async def route(self,chat_id,callback_id,action):

@@ -1,11 +1,14 @@
 """Profile-driven public composition of plugins, pipeline, and scheduler."""
-from datetime import UTC,datetime
+from datetime import UTC, datetime
+
 from aurex.core.events import DomainEvent
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.runtime.pipeline_handler import RuntimeTradingPipelineHandler
 from aurex.runtime.plugins import RuntimeStrategyConfiguration
 from aurex.runtime.trading_pipeline import RuntimeTradingPipeline
-from aurex.scheduler import SchedulerJob,SchedulerPriority
+from aurex.scheduler import SchedulerJob, SchedulerPriority
+
+
 class RuntimeBootstrapComposer:
  def __init__(self,events):self.events=events
  async def compose(self,profile,plugin_service,plugins,strategies,coordinator,news_filter,adaptive,ai,risk,execution,context_factory,risk_request_factory,execution_request_factory,scheduler):

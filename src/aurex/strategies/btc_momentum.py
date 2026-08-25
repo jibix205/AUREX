@@ -1,14 +1,17 @@
 """Deterministic multi-timeframe BTCUSDC momentum continuation strategy."""
 from dataclasses import dataclass
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.market.models import Timeframe
 from aurex.plugins import PluginManifest
-from aurex.strategy_data import IndicatorCalculator,SessionValidator,SpreadValidator
+from aurex.strategy_data import IndicatorCalculator, SpreadValidator
+
+
 @dataclass(frozen=True)
 class BTCMomentumConfiguration:
- atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');reward_risk:Decimal=Decimal('2');pullback_atr_multiple:Decimal=Decimal('0.5')
+ atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');reward_risk:Decimal=Decimal(2);pullback_atr_multiple:Decimal=Decimal('0.5')
 class BTCMomentumStrategy:
  strategy_id='btc_momentum';priority=22;name='BTC Momentum Strategy';version='1.0.0';description='Multi-timeframe BTCUSDC continuous-market momentum continuation.'
  manifest=PluginManifest(plugin_id=strategy_id,name=name,version=version,author='AUREX',description=description,compatible_runtime_versions=('1.0.0',),supported_symbols=('BTCUSDC',),supported_timeframes=('M1',),supported_execution_modes=('paper','demo','live'),enabled_by_default=False)

@@ -245,7 +245,7 @@ def test_risk_change_is_bounded_confirmed_and_dispatched(tmp_path):
         profile_provider = staticmethod(
             lambda: SimpleNamespace(
                 runtime_mode="demo",
-                risk_policy=SimpleNamespace(risk_per_trade_percent=Decimal("2")),
+                risk_policy=SimpleNamespace(risk_per_trade_percent=Decimal(2)),
             )
         )
 

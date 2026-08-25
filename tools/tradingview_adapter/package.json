@@ -1,0 +1,10 @@
+{
+  "name": "aurex-tradingview-adapter",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Research-only bridge for the user-supplied TradingView-API repository",
+  "engines": { "node": ">=14" },
+  "dependencies": {
+    "@mathieuc/tradingview": "git+https://github.com/jibix205/TradingView-API.git"
+  }
+}

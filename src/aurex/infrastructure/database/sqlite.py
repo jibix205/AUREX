@@ -2,14 +2,15 @@
 
 import json
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from aurex.core.events import DomainEvent
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
 class SQLiteDatabase:
@@ -36,11 +37,11 @@ class SQLiteDatabase:
             connection.close()
 
     def migrate(self) -> None:
-        """Create or validate the first schema version."""
+        """Create or upgrade the portable operational and research schema."""
         with self.connection() as connection:
             connection.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)")
             installed = {row["version"] for row in connection.execute("SELECT version FROM schema_migrations")}
-            if _SCHEMA_VERSION not in installed:
+            if 1 not in installed:
                 connection.executescript(
                     """
                     CREATE TABLE event_audit (
@@ -68,7 +69,73 @@ class SQLiteDatabase:
                     CREATE INDEX idx_knowledge_category_account ON knowledge_records(category, account_id);
                     """
                 )
-                connection.execute("INSERT INTO schema_migrations(version) VALUES (?)", (_SCHEMA_VERSION,))
+                connection.execute("INSERT INTO schema_migrations(version) VALUES (1)")
+                installed.add(1)
+            # Re-run the idempotent CREATE statements only when a database
+            # recorded migration 2 before a process finished creating tables.
+            if 2 not in installed or not _research_schema_present(connection):
+                connection.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS research_datasets (
+                        dataset_id TEXT PRIMARY KEY,
+                        source TEXT NOT NULL,
+                        provider TEXT NOT NULL,
+                        symbol TEXT NOT NULL,
+                        timeframe TEXT NOT NULL,
+                        dataset_version INTEGER NOT NULL,
+                        state TEXT NOT NULL,
+                        start_timestamp TEXT,
+                        end_timestamp TEXT,
+                        candle_count INTEGER NOT NULL DEFAULT 0,
+                        quality_score REAL NOT NULL DEFAULT 0,
+                        duplicate_count INTEGER NOT NULL DEFAULT 0,
+                        gap_count INTEGER NOT NULL DEFAULT 0,
+                        last_downloaded_timestamp TEXT,
+                        last_verified_timestamp TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        error TEXT,
+                        UNIQUE(source, provider, symbol, timeframe, dataset_version)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_research_datasets_lookup
+                        ON research_datasets(source, provider, symbol, timeframe, updated_at);
+                    CREATE TABLE IF NOT EXISTS research_candles (
+                        dataset_id TEXT NOT NULL REFERENCES research_datasets(dataset_id) ON DELETE CASCADE,
+                        open_time TEXT NOT NULL,
+                        open TEXT NOT NULL,
+                        high TEXT NOT NULL,
+                        low TEXT NOT NULL,
+                        close TEXT NOT NULL,
+                        volume TEXT NOT NULL,
+                        PRIMARY KEY(dataset_id, open_time)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_research_candles_time
+                        ON research_candles(dataset_id, open_time);
+                    CREATE TABLE IF NOT EXISTS research_corrections (
+                        correction_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        dataset_id TEXT NOT NULL REFERENCES research_datasets(dataset_id) ON DELETE CASCADE,
+                        open_time TEXT NOT NULL,
+                        existing_ohlcv TEXT NOT NULL,
+                        incoming_ohlcv TEXT NOT NULL,
+                        detected_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_research_corrections_dataset
+                        ON research_corrections(dataset_id, detected_at);
+                    """
+                )
+                if 2 not in installed:
+                    connection.execute("INSERT INTO schema_migrations(version) VALUES (2)")
+
+
+def _research_schema_present(connection: sqlite3.Connection) -> bool:
+    names = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?, ?, ?)",
+            ("research_datasets", "research_candles", "research_corrections"),
+        )
+    }
+    return names == {"research_datasets", "research_candles", "research_corrections"}
 
 
 class KnowledgeBaseRepository:

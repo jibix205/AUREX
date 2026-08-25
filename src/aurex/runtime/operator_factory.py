@@ -1,8 +1,15 @@
 """Production operator factory; all services are injected and remain public-boundary only."""
 from aurex.runtime.operator_services import RuntimeOperatorServiceFactory
-from aurex.telegram.dashboard_providers import CallableDashboardProvider,StrategyDashboardProvider,SymbolDashboardProvider,RiskDashboardProvider
 from aurex.telegram.charts import ChartPageService
+from aurex.telegram.dashboard_providers import (
+ CallableDashboardProvider,
+ RiskDashboardProvider,
+ StrategyDashboardProvider,
+ SymbolDashboardProvider,
+)
 from aurex.telegram.faq import FAQPageService
+
+
 class ProductionOperatorFactory:
  def __init__(self,transport,controls,providers,strategies,profile,symbols,risk,notifications,navigation,authorizer,conversations,wizard):
   self.transport,self.controls,self.providers=transport,controls,providers

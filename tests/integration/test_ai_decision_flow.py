@@ -18,7 +18,7 @@ def test_decision_persists_and_publishes_events(tmp_path: Path) -> None:
         db = SQLiteDatabase(tmp_path / "ai.db"); db.migrate()
         repository, events = KnowledgeBaseRepository(db), []
         async def capture(event: object) -> None:
-            events.append(str(getattr(event, "event_type")))
+            events.append(str(event.event_type))
         bus = EventBus(); bus.subscribe("*", capture)
         engine = DeterministicAIDecisionEngine(bus, repository, MetricsRegistry())
         decision = await engine.evaluate(TradeProposal(strategy_id="replay", symbol="EURUSD", direction="BUY", rationale="historical", confidence_hint=.4), {

@@ -1,8 +1,6 @@
 """Validated runtime profile editing with no credential fields."""
-from pathlib import Path
 
 from aurex.runtime.profile import RuntimeProfileConfiguration
-
 
 FORBIDDEN_PROFILE_KEYS = ("password", "token", "secret", "credential", "chat_id", "account_number")
 

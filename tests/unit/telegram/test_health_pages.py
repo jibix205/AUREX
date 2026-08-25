@@ -1,6 +1,9 @@
 import asyncio
 from types import SimpleNamespace
-from aurex.telegram.health_pages import HealthDashboardProvider,RecoveryDashboardProvider
+
+from aurex.telegram.health_pages import HealthDashboardProvider, RecoveryDashboardProvider
+
+
 async def health():return SimpleNamespace(overall_status='healthy',components=(SimpleNamespace(component_name='Broker',status='healthy'),),active_alerts=())
 def test_health_and_recovery_public_providers():
  async def run():

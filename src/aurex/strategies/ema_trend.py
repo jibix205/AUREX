@@ -1,18 +1,20 @@
 """Deterministic EMA trend continuation strategy plugin."""
 from dataclasses import dataclass
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from aurex.core.contracts.strategy import TradeProposal
-from aurex.plugins import PluginManifest
-from aurex.strategy_data import IndicatorCalculator,SpreadValidator,SessionValidator
 from aurex.market.models import Timeframe
+from aurex.plugins import PluginManifest
+from aurex.strategy_data import IndicatorCalculator, SessionValidator, SpreadValidator
+
 
 @dataclass(frozen=True)
 class EMATrendConfiguration:
     execution_timeframe: Timeframe = Timeframe.M5
     atr_period: int = 14
     pullback_atr_multiple: Decimal = Decimal("0.35")
-    reward_risk: Decimal = Decimal("2")
+    reward_risk: Decimal = Decimal(2)
 
 class EMATrendContinuation:
     strategy_id='ema_trend_continuation';priority=20;name='EMA Trend Continuation';version='1.0.0';description='Trend continuation after EMA20 pullback confirmation.'

@@ -1,10 +1,13 @@
 import asyncio
 from pathlib import Path
-from aurex.health import HealthStatus,SystemHealthMonitor
+
+from aurex.health import HealthStatus, SystemHealthMonitor
 from aurex.health.checks import static_check
-from aurex.infrastructure.database import KnowledgeBaseRepository,SQLiteDatabase
+from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
+
+
 def test_health_snapshot_events_persistence_and_heartbeat(tmp_path:Path):
  async def run():
   db=SQLiteDatabase(tmp_path/'h.db');db.migrate();events=[]

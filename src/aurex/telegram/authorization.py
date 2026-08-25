@@ -1,4 +1,6 @@
-from aurex.telegram.models import AuthorizationPolicy,Role,TelegramUser
+from aurex.telegram.models import AuthorizationPolicy, Role, TelegramUser
+
+
 class Authorizer:
  def __init__(self,policy:AuthorizationPolicy):self.policy=policy
  def role(self,user:TelegramUser)->Role:

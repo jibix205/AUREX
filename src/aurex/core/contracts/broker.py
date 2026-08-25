@@ -1,9 +1,10 @@
 """Broker abstraction contract; adapters normalize platform-specific details."""
 from decimal import Decimal
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
+
 if TYPE_CHECKING:
-    from aurex.infrastructure.broker.models import BrokerCapabilityReport
     from aurex.execution.models import ExecutionRequest
+    from aurex.infrastructure.broker.models import BrokerCapabilityReport
 @runtime_checkable
 class BrokerAdapter(Protocol):
     @property

@@ -4,9 +4,8 @@ The first implementation will be deterministic. A trained model can later replac
 it without changes to strategy, risk, or execution consumers.
 """
 
-from typing import Protocol, runtime_checkable
-
 from enum import StrEnum
+from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 

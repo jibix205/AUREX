@@ -64,8 +64,8 @@ def test_crypto_analyzer_uses_broker_quote_candles_strategy_and_confluence():
     async def run():
         capability = SymbolCapabilities(
             canonical_symbol="ETHUSD", broker_symbol="ETHUSDm", asset_class=AssetClass.CRYPTO,
-            digits=2, point=Decimal(".01"), tick_size=Decimal(".01"), tick_value=Decimal("1"),
-            min_volume=Decimal(".01"), max_volume=Decimal("100"), volume_step=Decimal(".01"),
+            digits=2, point=Decimal(".01"), tick_size=Decimal(".01"), tick_value=Decimal(1),
+            min_volume=Decimal(".01"), max_volume=Decimal(100), volume_step=Decimal(".01"),
             trading_allowed=True, continuous_market=True,
         )
         container = SimpleNamespace(

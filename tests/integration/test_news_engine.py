@@ -1,10 +1,13 @@
 import asyncio
-from datetime import UTC,datetime,timedelta
+from datetime import UTC, datetime
 from pathlib import Path
-from aurex.infrastructure.database import KnowledgeBaseRepository,SQLiteDatabase
+
+from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
 from aurex.news import *
 from aurex.observability import MetricsRegistry
+
+
 class FakeProvider:
  provider_name='fake'
  async def initialize(self):pass

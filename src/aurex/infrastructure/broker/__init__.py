@@ -6,4 +6,4 @@ from aurex.infrastructure.broker.mt5_adapter import MT5BrokerAdapter
 from aurex.infrastructure.broker.registry import BrokerPluginRegistry
 from aurex.infrastructure.broker.symbol_engine import UniversalSymbolEngine
 
-__all__ = ["BrokerCapabilityReport", "MT5BrokerAdapter", "MT5Gateway", "OfficialMT5Gateway", "UniversalSymbolEngine", "BrokerPluginRegistry"]
+__all__ = ["BrokerCapabilityReport", "BrokerPluginRegistry", "MT5BrokerAdapter", "MT5Gateway", "OfficialMT5Gateway", "UniversalSymbolEngine"]

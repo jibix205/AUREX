@@ -1,13 +1,16 @@
 import asyncio
-from datetime import UTC,datetime
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from time import perf_counter
-from collections.abc import Awaitable,Callable
-from aurex.core.events import DomainEvent,EventType
+
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
 from aurex.scheduler.models import *
+
+
 class RuntimeScheduler:
  def __init__(self,events:EventBus,knowledge:KnowledgeBaseRepository,metrics:MetricsRegistry):self.events,self.knowledge,self.metrics=events,knowledge,metrics;self._jobs={};self._handlers={};self._state=SchedulerStatus.STOPPED;self._started=None;self._heartbeat=None
  async def register(self,job:SchedulerJob,handler:Callable[[],Awaitable[None]]):

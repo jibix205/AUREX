@@ -1,5 +1,7 @@
 """Deterministic strategy registry; strategies remain isolated signal producers."""
 from aurex.core.contracts.strategy import StrategyPlugin
+
+
 class StrategyRegistry:
  def __init__(self)->None:self._items:dict[str,StrategyPlugin]={};self._enabled:dict[str,bool]={}
  def register(self,strategy:StrategyPlugin)->None:

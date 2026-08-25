@@ -1,4 +1,3 @@
-from decimal import Decimal
 class ProposalScorer:
  def __init__(self,priorities=None):self.priorities=priorities or {}
  def score(self,p):

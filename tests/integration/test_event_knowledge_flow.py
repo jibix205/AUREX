@@ -1,10 +1,13 @@
+import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
 
-import asyncio
-
 from aurex.core.events import DomainEvent
-from aurex.infrastructure.database import KnowledgeBaseRepository, KnowledgeProjection, SQLiteDatabase
+from aurex.infrastructure.database import (
+    KnowledgeBaseRepository,
+    KnowledgeProjection,
+    SQLiteDatabase,
+)
 from aurex.intelligence import EventBus
 
 

@@ -2,6 +2,7 @@ import asyncio
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+
 from aurex.execution import ExecutionRequest, OrderType, UniversalExecutionEngine
 from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
@@ -9,6 +10,7 @@ from aurex.market.models import MarketActivity, MarketHealth, MarketIntelligence
 from aurex.observability import MetricsRegistry
 from aurex.risk import InstitutionalRiskEngine, RiskPolicy
 from tests.unit.risk.test_sizing import account, request
+
 
 class FakeExecutionBroker:
     def __init__(self, accepted: bool=True): self.accepted=accepted; self._connected=True
@@ -33,7 +35,7 @@ def test_execution_market_pending_close_and_cancel_lifecycle(tmp_path:Path)->Non
   base=dict(request_id='r1',account_id='demo',proposal=rr.proposal,ai_decision=rr.ai_decision,risk_decision=risk,symbol=rr.symbol,market=market,correlation_id='c')
   opened=await engine.execute(ExecutionRequest(order_type=OrderType.BUY,**base)); assert opened.status=='open'
   closed=await engine.close('demo','p1','c');assert closed.status=='closed'
-  pending=await engine.execute(ExecutionRequest(order_type=OrderType.BUY_LIMIT,requested_price=Decimal('1.1'),**base));assert pending.status=='pending'
+  pending=await engine.execute(ExecutionRequest(order_type=OrderType.BUY_LIMIT,requested_price=Decimal('1.1'),**{**base,'request_id':'r2'}));assert pending.status=='pending'
   cancelled=await engine.cancel('demo','o1','c');assert cancelled.status=='cancelled'
   assert 'execution.completed' in events and 'position.opened' in events and 'position.closed' in events and 'order.cancelled' in events
  asyncio.run(scenario())

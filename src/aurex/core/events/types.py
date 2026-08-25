@@ -1,4 +1,4 @@
-"""Stable event names for significant AUREX lifecycle activity."""
+﻿"""Stable event names for significant AUREX lifecycle activity."""
 
 from enum import StrEnum
 
@@ -148,3 +148,11 @@ class EventType(StrEnum):
     CHOCH_DETECTED = "choch.detected"
     LIQUIDITY_UPDATED = "liquidity.updated"
     SUBSCRIBER_FAILED = "intelligence.subscriber_failed"
+    KILL_SWITCH_ACTIVATED = "kill_switch.activated"
+    KILL_SWITCH_DEACTIVATED = "kill_switch.deactivated"
+    RECONCILIATION_BARRIER_CLEARED = "reconciliation_barrier.cleared"
+    RECONCILIATION_BARRIER_ARMED = "reconciliation_barrier.armed"
+    RISK_STATE_SEEDED = "risk_state.seeded"
+    EXECUTION_IDENTITY_MISMATCH = "execution.identity_mismatch"
+    EXECUTION_DUPLICATE_REJECTED = "execution.duplicate_rejected"
+

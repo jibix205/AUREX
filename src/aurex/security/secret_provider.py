@@ -1,4 +1,6 @@
 from typing import Protocol
+
+
 class SecretProvider(Protocol):
  def get_secret(self,name:str)->str|None:...
  def has_secret(self,name:str)->bool:...

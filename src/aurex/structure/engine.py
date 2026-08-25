@@ -1,7 +1,6 @@
 """Completed-candle structural analysis only; no signal or execution behavior."""
 
 from collections import defaultdict, deque
-from datetime import datetime
 from decimal import Decimal
 from time import perf_counter
 
@@ -11,7 +10,14 @@ from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.market.models import Candle
 from aurex.observability import MetricsRegistry
-from aurex.structure.models import LiquidityArea, StructureState, Swing, SwingKind, SwingScope, TrendState
+from aurex.structure.models import (
+    LiquidityArea,
+    StructureState,
+    Swing,
+    SwingKind,
+    SwingScope,
+    TrendState,
+)
 
 
 class MarketStructureEngine:
@@ -100,7 +106,7 @@ class MarketStructureEngine:
         high, low = state.last_swing_high, state.last_swing_low
         if high and low:
             top, bottom = max(high.price, low.price), min(high.price, low.price)
-            eq = (top + bottom) / Decimal("2")
+            eq = (top + bottom) / Decimal(2)
             zone = "premium" if candle.close > eq else "discount" if candle.close < eq else "equilibrium"
             return state.model_copy(update={"dealing_range_high": top, "dealing_range_low": bottom, "equilibrium": eq, "price_zone": zone, "updated_at": candle.open_time})
         return state.model_copy(update={"updated_at": candle.open_time})

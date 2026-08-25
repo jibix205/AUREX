@@ -1,7 +1,7 @@
 """Read-only Telegram dashboard pages from injected public providers."""
 
-from dataclasses import dataclass
 import html
+from dataclasses import dataclass
 from typing import Protocol
 
 

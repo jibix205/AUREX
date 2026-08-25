@@ -1,5 +1,8 @@
-from typing import Protocol,runtime_checkable
-from aurex.news.models import NewsEvent,ProviderHealth
+from typing import Protocol, runtime_checkable
+
+from aurex.news.models import NewsEvent, ProviderHealth
+
+
 @runtime_checkable
 class NewsProvider(Protocol):
  @property

@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 REQUIRED_SCRIPTS = (
     "install.ps1",
     "run_runtime.ps1",

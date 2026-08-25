@@ -1,14 +1,17 @@
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from time import perf_counter
-from aurex.core.events import DomainEvent,EventType
+
+from aurex.confluence.models import *
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.market.models import MarketIntelligenceSnapshot
 from aurex.news.models import NewsSnapshot
 from aurex.observability import MetricsRegistry
-from aurex.structure.models import StructureState,TrendState
-from aurex.confluence.models import *
+from aurex.structure.models import StructureState, TrendState
+
+
 class MultiTimeframeConfluenceEngine:
  def __init__(self,events:EventBus,knowledge:KnowledgeBaseRepository,metrics:MetricsRegistry)->None:self.events,self.knowledge,self.metrics=events,knowledge,metrics
  async def evaluate(self,structures:dict[str,StructureState],market:MarketIntelligenceSnapshot,correlation_id:str,account_id:str|None=None,news:NewsSnapshot|None=None,support:SupportResistanceObservation|None=None,volatility:float|None=None)->ConfluenceSnapshot:

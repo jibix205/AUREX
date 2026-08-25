@@ -1,7 +1,10 @@
 """Builds orchestration context only from injected normalized providers."""
-from datetime import UTC,datetime
+from datetime import UTC, datetime
+
 from aurex.core.contracts.strategy import StrategyContext
 from aurex.orchestration import OrchestrationContext
+
+
 class RuntimeContextProvider:
  def __init__(self,account_provider,policy,symbol,market_provider,structure_provider,profile_name,enabled_symbols,news_allowed=lambda:True,schedule_allowed=lambda:True):self.account_provider,self.policy,self.symbol,self.market_provider,self.structure_provider,self.profile_name,self.enabled_symbols,self.news_allowed,self.schedule_allowed=account_provider,policy,symbol,market_provider,structure_provider,profile_name,enabled_symbols,news_allowed,schedule_allowed
  async def build(self,account_id,timeframe):

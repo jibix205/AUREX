@@ -82,16 +82,16 @@ class DemoOpportunityMomentumStrategy:
         rsi = IndicatorCalculator.rsi(closes, 14)
         if None in (ema20, ema50, ema200, h1ema, atr, rsi) or atr <= 0:
             return None
-        price = (tick.bid + tick.ask) / Decimal("2")
+        price = (tick.bid + tick.ask) / Decimal(2)
         votes = (
             h1[-1].close >= h1ema,
             ema20 >= ema50,
             rsi >= 50,
         )
         direction = "BUY" if sum(votes) >= 2 else "SELL"
-        point = caps.point or caps.tick_size or Decimal("0")
+        point = caps.point or caps.tick_size or Decimal(0)
         broker_minimum = Decimal(caps.stops_level or 0) * point
-        stop_distance = max(atr * self.configuration.atr_stop_multiple, broker_minimum + point * Decimal("20"), point * Decimal("100"))
+        stop_distance = max(atr * self.configuration.atr_stop_multiple, broker_minimum + point * Decimal(20), point * Decimal(100))
         stop = price - stop_distance if direction == "BUY" else price + stop_distance
         target = price + stop_distance * self.configuration.reward_risk if direction == "BUY" else price - stop_distance * self.configuration.reward_risk
         return TradeProposal(

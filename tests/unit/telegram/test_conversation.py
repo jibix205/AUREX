@@ -1,6 +1,9 @@
 import asyncio
+
 from aurex.telegram.conversation import ConversationController
 from aurex.telegram.session import SessionManager
+
+
 class W:
  def __init__(self):self._pending={}
  def begin(self,u):self._pending[u]=type('P',(),{})()

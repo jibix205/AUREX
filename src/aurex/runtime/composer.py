@@ -1,9 +1,11 @@
-from datetime import timedelta
-from datetime import UTC,datetime
-from aurex.core.events import DomainEvent,EventType
+from datetime import UTC, datetime, timedelta
+
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
-from aurex.scheduler import SchedulerJob
 from aurex.runtime.models import ScheduleType
+from aurex.scheduler import SchedulerJob
+
+
 class RuntimeComposer:
  def __init__(self,registry,scheduler,handlers,events=None,knowledge=None,metrics=None,profile=None):self.registry,self.scheduler,self.handlers,self.events,self.knowledge,self.metrics,self.profile=registry,scheduler,handlers,events,knowledge,metrics,profile
  async def register_schedules(self):

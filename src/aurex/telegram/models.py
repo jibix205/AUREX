@@ -1,6 +1,9 @@
 from datetime import datetime
 from enum import StrEnum
-from pydantic import BaseModel,ConfigDict,Field
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
 class Role(StrEnum): ADMIN='admin';OPERATOR='operator';READ_ONLY='read_only';UNKNOWN='unknown'
 class TelegramUser(BaseModel): model_config=ConfigDict(frozen=True);user_id:str;username:str|None=None;role:Role=Role.UNKNOWN
 class TelegramCommand(BaseModel): model_config=ConfigDict(frozen=True);command:str;user:TelegramUser;received_at:datetime;correlation_id:str;arguments:tuple[str,...]=()

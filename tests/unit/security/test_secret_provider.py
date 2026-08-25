@@ -1,4 +1,6 @@
-from aurex.security import SecretProviderAdapter,SecretReference
+from aurex.security import SecretProviderAdapter, SecretReference
+
+
 class P:
  def retrieve(self,n):return 'value' if n=='x' else None
 def test_adapter_and_reference_do_not_contain_secret_value():

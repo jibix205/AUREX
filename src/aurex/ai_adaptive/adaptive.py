@@ -1,5 +1,7 @@
 from aurex.ai_adaptive.models import *
 from aurex.ai_adaptive.scoring import AdaptiveScorer
+
+
 class AdaptiveEngine:
  def __init__(self,history,configuration=AdaptiveConfiguration(),performance_service=None,metrics=None):self.scorer=AdaptiveScorer(history,configuration);self.configuration=configuration;self.performance_service=performance_service;self.metrics=metrics
  def evaluate(self,proposals):

@@ -1,11 +1,14 @@
 """Legacy compatibility interface; production uses runtime.telegram_operator."""
 from datetime import UTC, datetime
+
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.telegram.engine import TelegramControlEngine
 from aurex.telegram.models import TelegramCommand, TelegramUser
 from aurex.telegram.session import SessionManager
 from aurex.telegram.transport import TelegramBotTransport
 from aurex.telegram.ui import main_menu
+
+
 class TelegramOperatorInterface:
     def __init__(self, transport: TelegramBotTransport, control: TelegramControlEngine, sessions: SessionManager, conversations=None): self.transport,self.control,self.sessions,self.conversations=transport,control,sessions,conversations
     async def show_menu(self, chat_id: str) -> None: await self.transport.send_message(chat_id, "AUREX Operator Control Center", main_menu())

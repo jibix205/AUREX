@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from aurex.aic.vision import VisionEngine
 from aurex.aic.runtime import AICRuntime
+from aurex.aic.vision import VisionEngine
 
 
 def test_aic_detector_contract_covers_all_requested_features():

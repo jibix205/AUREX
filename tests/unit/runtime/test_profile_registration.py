@@ -1,6 +1,9 @@
 import asyncio
 from types import SimpleNamespace
+
 from aurex.runtime.profile_registration import ProfileAwareRuntimeRegistrar
+
+
 class A:
  async def readiness(self,x):return SimpleNamespace(ready=False,missing_fields=('risk_history',))
 class Ready:

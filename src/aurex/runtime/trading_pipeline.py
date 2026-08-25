@@ -302,17 +302,17 @@ class RuntimeTradingPipeline:
             return {}
         requested_lot = policy.fixed_lot
         requested_money = requested_lot * risk_per_lot
-        requested_percent = requested_money / account.balance * Decimal("100")
+        requested_percent = requested_money / account.balance * Decimal(100)
         daily_remaining = max(
-            Decimal("0"), policy.max_daily_risk_percent - account.daily_risk_used_percent
+            Decimal(0), policy.max_daily_risk_percent - account.daily_risk_used_percent
         )
         allowed_percent = min(policy.risk_per_trade_percent, daily_remaining)
-        allowed_money = account.balance * allowed_percent / Decimal("100")
+        allowed_money = account.balance * allowed_percent / Decimal(100)
         safe_lot = (allowed_money / risk_per_lot / step).to_integral_value(rounding=ROUND_DOWN) * step
         if symbol.max_volume:
             safe_lot = min(safe_lot, symbol.max_volume)
         if symbol.min_volume and safe_lot < symbol.min_volume:
-            safe_lot = Decimal("0")
+            safe_lot = Decimal(0)
         return {
             "requested_lot": str(requested_lot),
             "requested_risk_money": str(requested_money.quantize(Decimal("0.01"))),

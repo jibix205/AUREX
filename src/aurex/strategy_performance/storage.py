@@ -2,7 +2,10 @@
 import json
 from pathlib import Path
 from typing import Protocol
+
 from aurex.strategy_performance.models import TradeOutcome
+
+
 class StrategyPerformanceStorage(Protocol):
  def load_trade_outcomes(self): ...
  def append_trade_outcome(self,outcome:TradeOutcome): ...

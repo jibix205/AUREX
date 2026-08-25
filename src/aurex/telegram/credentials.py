@@ -1,6 +1,9 @@
 """Secure transient MT5 login wizard; passwords never enter persistent session data."""
 from dataclasses import dataclass
+
 from aurex.secrets import SecretProvider
+
+
 @dataclass
 class PendingLogin:
  account: str|None=None; password: str|None=None; server: str|None=None

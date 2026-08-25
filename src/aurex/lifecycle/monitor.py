@@ -1,6 +1,8 @@
 """Pure lifecycle monitor producing recommendations only."""
-from aurex.lifecycle import breakeven,trailing
-from aurex.lifecycle.models import LifecycleDecision,LifecycleRequest
+from aurex.lifecycle import breakeven, trailing
+from aurex.lifecycle.models import LifecycleDecision, LifecycleRequest
+
+
 class LifecycleMonitor:
  def evaluate(self,request:LifecycleRequest)->LifecycleDecision:
   if request.policy.require_healthy_market and not request.market.market_available:return LifecycleDecision(action='none',approved=False,explanation='Market is unavailable; lifecycle action deferred.')

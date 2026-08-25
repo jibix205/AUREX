@@ -49,7 +49,7 @@ def test_discovers_persists_and_publishes_broker_capability_report(tmp_path: Pat
         received: list[str] = []
 
         async def capture(event: object) -> None:
-            received.append(getattr(event, "event_type"))
+            received.append(event.event_type)
 
         bus = EventBus()
         bus.subscribe("broker.connected", capture)

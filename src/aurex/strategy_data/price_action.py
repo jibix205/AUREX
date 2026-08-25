@@ -1,5 +1,8 @@
 from decimal import Decimal
+
 from aurex.strategy_data.models import PriceActionAnalysis
+
+
 class PriceActionAnalyzer:
  def analyze(self,candles,structure=None):
   if len(candles)<3:return PriceActionAnalysis(trend='unknown')

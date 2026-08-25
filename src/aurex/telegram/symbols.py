@@ -1,6 +1,7 @@
 """Validated symbol configuration through broker capability reports and profile editor."""
 from dataclasses import dataclass
-from decimal import Decimal
+
+
 @dataclass(frozen=True)
 class SymbolView:
  canonical_symbol:str;broker_symbol:str;asset_class:str;tradable:bool;timeframes:tuple[str,...];spread_limit_points:int|None;session_source:str

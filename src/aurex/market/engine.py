@@ -1,10 +1,9 @@
 """Broker-independent Market Data Engine: validation, caching, events, and health."""
 
 import asyncio
-
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from time import perf_counter
-from typing import Sequence
 
 from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id

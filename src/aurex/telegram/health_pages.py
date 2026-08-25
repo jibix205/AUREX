@@ -1,5 +1,7 @@
 """Read-only health/recovery public dashboard providers."""
 from dataclasses import dataclass
+
+
 @dataclass(frozen=True)
 class HealthDashboardView:
  overall:str;components:tuple[str,...];alerts:tuple[str,...]

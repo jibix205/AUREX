@@ -19,8 +19,8 @@ def test_official_gateway_pins_initialize_calls_to_terminal_path(monkeypatch, tm
     assert gateway.initialize()
     assert gateway.initialize_account(123, "secret", "Demo-Server")
     assert calls == [
-        {"path": str(terminal)},
-        {"login": 123, "password": "secret", "server": "Demo-Server", "path": str(terminal)},
+        {"path": str(terminal), "timeout": 120_000},
+        {"login": 123, "password": "secret", "server": "Demo-Server", "path": str(terminal), "timeout": 120_000},
     ]
 
 

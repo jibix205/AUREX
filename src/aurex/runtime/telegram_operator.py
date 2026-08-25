@@ -14,8 +14,8 @@ from aurex.runtime.profile_service import RuntimeProfileService
 from aurex.runtime.profile_store import RuntimeProfileStore
 from aurex.secrets import WindowsDPAPISecretProvider
 from aurex.telegram.account_mode import TelegramAccountModeService
-from aurex.telegram.control_center import TelegramControlCenter
 from aurex.telegram.control_audit import ControlAuditRepository
+from aurex.telegram.control_center import TelegramControlCenter
 from aurex.telegram.conversation import ConversationController
 from aurex.telegram.credentials import MT5LoginWizard
 from aurex.telegram.dashboard_manager import PersistentDashboardManager
@@ -159,6 +159,14 @@ class TelegramOperatorPoller:
                 )
             else:
                 await self._transport.send_message(chat_id, content, main_menu())
+            return
+        tradingview_service = getattr(self._center, "tradingview_service", None)
+        if tradingview_service is not None and text.startswith("/tv"):
+            response = await tradingview_service.handle(raw_text)
+            if self._dashboard:
+                await self._dashboard.reply(chat_id, response, main_menu())
+            else:
+                await self._transport.send_message(chat_id, response, main_menu())
             return
         conversations = getattr(self._center, "conversations", None)
         if conversations is not None and conversations.active(user_id):
@@ -306,6 +314,8 @@ def build_telegram_operator_poller(
     crypto_analyzer=None,
     price_alert_create: Callable[[dict[str, str]], object] | None = None,
     plugin_registry=None,
+    execution=None,
+    tradingview_service=None,
 ) -> TelegramOperatorPoller | None:
     token_key = "AUREX_TELEGRAM_TOKEN"
     chat_ids = env_list(env.retrieve("AUREX_TELEGRAM_ADMIN_CHAT_IDS"))
@@ -371,8 +381,8 @@ def build_telegram_operator_poller(
             "unmute": lambda _: _set_alerts(states, chat_ids, False),
             "trade_alerts": lambda _: _set_trade_alerts(states, chat_ids, True),
             "logout": lambda _: wizard.logout() or "MT5 credentials removed.",
-            "close": lambda payload: _close_position(broker, payload),
-            "close_all": lambda payload: _close_all_positions(broker, payload),
+            "close": lambda payload: _close_position(execution, profile_editor.current_profile.account_id, payload),
+            "close_all": lambda payload: _close_all_positions(execution, profile_editor.current_profile.account_id, payload),
             "set_risk": lambda payload: _set_risk(risk_editor, payload),
             "prepare_strategy": lambda payload: _prepare_strategy(plugin_registry, payload),
             "enable_strategy": lambda payload: _set_strategy(plugin_registry, profile_editor, payload, True),
@@ -419,6 +429,7 @@ def build_telegram_operator_poller(
         states=states,
         assistant=assistant,
     )
+    center.tradingview_service = tradingview_service
     return TelegramOperatorPoller(
         transport,
         chat_ids,
@@ -470,30 +481,69 @@ def _record_live_acceptance(states, user_id, mode, account_id):
     states.save(state)
 
 
-async def _close_position(broker, payload):
+async def _close_position(execution, account_id, payload):
     ticket = payload.get("ticket")
     if not ticket:
         return {"success": False, "title": "Close rejected", "message": "No position ticket was selected."}
-    response = await broker.close_position(str(ticket))
-    accepted = bool(response.get("accepted"))
+    if execution is None:
+        return {
+            "success": False,
+            "title": "Close unavailable",
+            "message": "The execution safety gateway is unavailable. No position was closed.",
+        }
+    correlation_id = str(payload.get("idempotency_key") or f"telegram-close:{ticket}")
+    result = await execution.close(
+        str(account_id),
+        str(ticket),
+        correlation_id,
+        mutation_id=correlation_id,
+    )
+    accepted = str(result.status) in {"closed", "partial"}
+    broker_message = (
+        result.broker_response.get("message")
+        or result.broker_response.get("comment")
+        or result.explanation
+    )
     return {
         "success": accepted,
         "title": "Position close accepted" if accepted else "Position close rejected",
-        "message": f"Position #{ticket} close accepted by MT5." if accepted else str(response.get("message") or "MT5 rejected the close request."),
+        "message": (
+            f"Position #{ticket} close accepted by the execution gateway."
+            if accepted
+            else str(broker_message or "The execution gateway rejected the close request.")
+        ),
     }
 
 
-async def _close_all_positions(broker, payload):
+async def _close_all_positions(execution, account_id, payload):
     tickets = tuple(str(ticket) for ticket in payload.get("tickets", ()) if ticket)
     if not tickets:
         return {"success": False, "title": "Close rejected", "message": "No position tickets were selected."}
+    if execution is None:
+        return {
+            "success": False,
+            "title": "Close unavailable",
+            "message": "The execution safety gateway is unavailable. No positions were closed.",
+        }
     closed, failed = [], []
+    correlation_id = str(payload.get("idempotency_key") or "telegram-close-all")
     for ticket in tickets:
-        response = await broker.close_position(ticket)
-        if response.get("accepted"):
+        result = await execution.close(
+            str(account_id),
+            ticket,
+            correlation_id,
+            mutation_id=f"{correlation_id}:{ticket}",
+        )
+        if str(result.status) in {"closed", "partial"}:
             closed.append(ticket)
         else:
-            failed.append(f"#{ticket}: {response.get('message') or 'rejected'}")
+            broker_message = (
+                result.broker_response.get("message")
+                or result.broker_response.get("comment")
+                or result.explanation
+                or "rejected"
+            )
+            failed.append(f"#{ticket}: {broker_message}")
     if failed:
         return {
             "success": False,
@@ -503,7 +553,7 @@ async def _close_all_positions(broker, payload):
     return {
         "success": True,
         "title": "All positions closed",
-        "message": f"MT5 accepted close requests for all {len(closed)} position(s).",
+        "message": f"The execution gateway accepted close requests for all {len(closed)} position(s).",
     }
 
 
@@ -512,7 +562,7 @@ def _set_risk(risk_editor, payload):
         value = Decimal(str(payload.get("risk_percent")))
     except (ArithmeticError, ValueError):
         return {"success": False, "title": "Risk change rejected", "message": "The risk value is invalid."}
-    if value < Decimal("0.01") or value > Decimal("5"):
+    if value < Decimal("0.01") or value > Decimal(5):
         return {"success": False, "title": "Risk change rejected", "message": "Risk must be between 0.01% and 5%."}
     profile = risk_editor.update({"risk_per_trade_percent": value})
     return {

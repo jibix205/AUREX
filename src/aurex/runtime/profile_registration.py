@@ -1,10 +1,8 @@
 """Readiness-gated profile service registration; monitoring remains safe when unready."""
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
 from aurex.runtime.plugins import RuntimeStrategyConfiguration
-
 
 TRADING_HANDLER_IDS = frozenset(
     {
@@ -60,7 +58,7 @@ class ProfileAwareRuntimeRegistrar:
 
  def _profile_reasons(self, profile) -> tuple[str, ...]:
   reasons: list[str] = []
-  if getattr(profile, "runtime_mode", None) not in {"paper", "demo", "live"}:
+  if getattr(profile, "runtime_mode", None) not in {"paper", "demo", "live", "production"}:
    reasons.append("runtime_mode_invalid")
   if not getattr(profile, "account_id", ""):
    reasons.append("account_id_missing")

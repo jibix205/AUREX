@@ -1,8 +1,10 @@
 import asyncio
 from types import SimpleNamespace
+
 from aurex.core.contracts.strategy import TradeProposal
-from aurex.intelligence import EventBus
 from aurex.runtime.trading_pipeline import RuntimeTradingPipeline
+
+
 class P:
  strategy_id='p'
  async def evaluate(self,c):return [TradeProposal(strategy_id='p',symbol='X',direction='BUY',rationale='x',confidence_hint=.8)]

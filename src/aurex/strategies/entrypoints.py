@@ -3,8 +3,8 @@
 from aurex.strategies import (
     BOSMarketStructure,
     BTCMomentumStrategy,
-    DemoOpportunityMomentumStrategy,
     CHOCHContinuation,
+    DemoOpportunityMomentumStrategy,
     EMAPullbackScalper,
     EMATrendContinuation,
     FairValueGapStrategy,

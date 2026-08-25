@@ -1,6 +1,9 @@
-from datetime import datetime,timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
-from pydantic import BaseModel,ConfigDict,Field
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
 class Impact(StrEnum): LOW='low';MEDIUM='medium';HIGH='high';CRITICAL='critical'
 class EventStatus(StrEnum): SCHEDULED='scheduled';LIVE='live';COMPLETED='completed';CANCELLED='cancelled';UNKNOWN='unknown'
 class ProviderHealth(StrEnum): HEALTHY='healthy';STALE='stale';FAILED='failed';UNAVAILABLE='unavailable';UNKNOWN='unknown'

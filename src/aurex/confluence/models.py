@@ -1,6 +1,9 @@
 from datetime import datetime
 from enum import StrEnum
-from pydantic import BaseModel,ConfigDict,Field
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
 class ConfluenceRecommendation(StrEnum): STRONG='strong';MODERATE='moderate';WEAK='weak';CONFLICTED='conflicted'
 class ConfluenceComponent(BaseModel): model_config=ConfigDict(frozen=True);name:str;score:float=Field(ge=0,le=1);explanation:str
 class SupportResistanceObservation(BaseModel): model_config=ConfigDict(frozen=True);distance_score:float=Field(ge=0,le=1);agreement_score:float=Field(ge=0,le=1);cluster_strength:float=Field(ge=0,le=1)

@@ -7,7 +7,7 @@ from aurex.telegram.state import TelegramStateRepository
 
 
 class Analyzer:
-    price = Decimal("100")
+    price = Decimal(100)
 
     async def quote(self, symbol):
         capability = SimpleNamespace(canonical_symbol="BTCUSDC", broker_symbol="BTCUSDm")
@@ -33,7 +33,7 @@ def test_price_alert_persists_and_triggers_once(tmp_path):
         assert "at or above 110" in message
         await service.check()
         assert transport.messages == []
-        analyzer.price = Decimal("111")
+        analyzer.price = Decimal(111)
         await service.check()
         await service.check()
         assert len(transport.messages) == 1

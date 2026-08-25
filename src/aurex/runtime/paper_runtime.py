@@ -13,7 +13,10 @@ from aurex.strategy_performance import (
     StrategyPerformanceRepository,
     StrategyPerformanceService,
 )
-from aurex.strategy_performance.storage import JsonlStrategyPerformanceStorage, StrategyPerformanceStorage
+from aurex.strategy_performance.storage import (
+    JsonlStrategyPerformanceStorage,
+    StrategyPerformanceStorage,
+)
 
 
 @dataclass(frozen=True)

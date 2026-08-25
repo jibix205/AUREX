@@ -1,7 +1,7 @@
 """Final non-execution risk authority using only supplied normalized information."""
 
 from datetime import UTC, datetime
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from time import perf_counter
 
 from aurex.core.events import DomainEvent, EventType
@@ -10,7 +10,13 @@ from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.market.models import MarketHealth
 from aurex.observability import MetricsRegistry
-from aurex.risk.models import AccountRiskSnapshot, ExposureImpact, RiskDecision, RiskPolicy, RiskRequest
+from aurex.risk.models import (
+    AccountRiskSnapshot,
+    ExposureImpact,
+    RiskDecision,
+    RiskPolicy,
+    RiskRequest,
+)
 from aurex.risk.sizing import PositionSizer
 
 
@@ -28,13 +34,13 @@ class InstitutionalRiskEngine:
         stop, target, price_reason = self._validate_prices(request)
         if price_reason: reasons.append(price_reason)
         reasons.extend(self._policy_reasons(request, account, policy, risk_percent, volume))
-        impact = self._impact(request, account, volume or Decimal("0"))
+        impact = self._impact(request, account, volume or Decimal(0))
         margin = self._margin(request, account, volume)
         if margin is not None and account.free_margin - margin < policy.min_free_margin: reasons.append("insufficient_free_margin")
-        if margin is not None and account.equity > 0 and (account.used_margin + margin) / account.equity * Decimal("100") > policy.max_leverage_utilization_percent: reasons.append("leverage_utilization_limit")
+        if margin is not None and account.equity > 0 and (account.used_margin + margin) / account.equity * Decimal(100) > policy.max_leverage_utilization_percent: reasons.append("leverage_utilization_limit")
         approved = not reasons
         decision = RiskDecision(decision_id=new_correlation_id(), timestamp=now, approved=approved, rejection_reasons=tuple(reasons),
-            approved_risk_percent=risk_percent if approved else Decimal("0"), approved_lot_size=volume if approved else None,
+            approved_risk_percent=risk_percent if approved else Decimal(0), approved_lot_size=volume if approved else None,
             validated_stop_loss=stop if approved else None, validated_take_profit=target if approved else None, margin_estimate=margin,
             exposure_impact=impact, explanation=self._explain(approved, reasons, volume, risk_percent, margin))
         account_id, corr = account.account_id, correlation_id or new_correlation_id()
@@ -64,7 +70,7 @@ class InstitutionalRiskEngine:
 
     def _policy_reasons(self, request: RiskRequest, account: AccountRiskSnapshot, policy: RiskPolicy, risk: Decimal, volume: Decimal | None) -> list[str]:
         positions = account.positions; reasons: list[str] = []
-        drawdown = (account.peak_equity - account.equity) / account.peak_equity * Decimal("100")
+        drawdown = (account.peak_equity - account.equity) / account.peak_equity * Decimal(100)
         if not request.ai_decision.accepted: reasons.append("ai_decision_not_accepted")
         if risk > policy.risk_per_trade_percent: reasons.append("max_risk_per_trade")
         if account.daily_risk_used_percent + risk > policy.max_daily_risk_percent: reasons.append("max_daily_risk")
@@ -77,7 +83,7 @@ class InstitutionalRiskEngine:
         if sum(p.asset_class == request.symbol.asset_class for p in positions) >= policy.max_positions_per_asset_class: reasons.append("max_positions_per_asset_class")
         if request.correlation_group:
             correlated = sum(p.exposure for p in positions if p.correlation_group == request.correlation_group)
-            proposed = request.entry_price * (volume or Decimal("0")) * (request.symbol.contract_size or Decimal("1"))
+            proposed = request.entry_price * (volume or Decimal(0)) * (request.symbol.contract_size or Decimal(1))
             if (correlated + proposed) / account.balance * 100 > policy.max_correlation_exposure_percent:
                 reasons.append("max_correlation_exposure")
         if policy.max_spread is not None and request.spread > policy.max_spread: reasons.append("spread_limit")
@@ -89,7 +95,7 @@ class InstitutionalRiskEngine:
 
     @staticmethod
     def _impact(request: RiskRequest, account: AccountRiskSnapshot, volume: Decimal) -> ExposureImpact:
-        added = request.entry_price * volume * (request.symbol.contract_size or Decimal("1"))
+        added = request.entry_price * volume * (request.symbol.contract_size or Decimal(1))
         positions = account.positions
         group = request.correlation_group
         return ExposureImpact(total_exposure=sum(p.exposure for p in positions) + added, symbol_exposure=sum(p.exposure for p in positions if p.symbol == request.proposal.symbol) + added, asset_class_exposure=sum(p.exposure for p in positions if p.asset_class == request.symbol.asset_class) + added, strategy_exposure=sum(p.exposure for p in positions if p.strategy_id == request.proposal.strategy_id) + added, direction_exposure=sum(p.exposure for p in positions if p.direction == request.proposal.direction) + added, correlation_exposure=sum(p.exposure for p in positions if group and p.correlation_group == group) + added)

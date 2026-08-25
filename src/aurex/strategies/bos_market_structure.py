@@ -1,14 +1,22 @@
 """Deterministic high-quality break-of-structure continuation plugin."""
 from dataclasses import dataclass
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.market.models import Timeframe
 from aurex.plugins import PluginManifest
-from aurex.strategy_data import IndicatorCalculator,PriceActionAnalyzer,SessionValidator,SpreadValidator
+from aurex.strategy_data import (
+ IndicatorCalculator,
+ PriceActionAnalyzer,
+ SessionValidator,
+ SpreadValidator,
+)
+
+
 @dataclass(frozen=True)
 class BOSConfiguration:
- atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');reward_risk:Decimal=Decimal('2');minimum_bos_atr:Decimal=Decimal('0.5')
+ atr_period:int=14;minimum_atr:Decimal=Decimal('0.01');reward_risk:Decimal=Decimal(2);minimum_bos_atr:Decimal=Decimal('0.5')
 class BOSMarketStructure:
  strategy_id='bos_market_structure';priority=25;name='Market Structure Break';version='1.0.0';description='Continuation after confirmed M15 BOS with M5 confirmation.'
  manifest=PluginManifest(plugin_id=strategy_id,name=name,version=version,author='AUREX',description=description,compatible_runtime_versions=('1.0.0',),supported_symbols=('XAUUSDC','BTCUSDC'),supported_timeframes=('M5',),supported_execution_modes=('paper','demo','live'),enabled_by_default=False)

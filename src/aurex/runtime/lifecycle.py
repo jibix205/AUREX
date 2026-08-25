@@ -3,8 +3,8 @@ import asyncio
 from dataclasses import dataclass
 
 from aurex.runtime.bootstrap import RuntimeContainer
-from aurex.runtime.scheduler import AsyncRuntimeScheduler
 from aurex.runtime.pipeline_handler import RuntimeTradingPipelineHandler
+from aurex.runtime.scheduler import AsyncRuntimeScheduler
 from aurex.scheduler import SchedulerJob, SchedulerPriority
 
 

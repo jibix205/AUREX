@@ -1,5 +1,6 @@
-from datetime import UTC,datetime
-from aurex.core.events import DomainEvent,EventType
+from datetime import UTC, datetime
+
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
@@ -7,6 +8,8 @@ from aurex.learning.dataset import DatasetBuilder
 from aurex.learning.models import *
 from aurex.learning.registry import LearningRegistry
 from aurex.observability import MetricsRegistry
+
+
 class AILearningEngine:
  def __init__(self,knowledge:KnowledgeBaseRepository,events:EventBus,metrics:MetricsRegistry,registry:LearningRegistry|None=None):self.knowledge,self.events,self.metrics,self.registry=knowledge,events,metrics,registry or LearningRegistry();self._seen=set();self._records=[]
  async def collect(self,payload:dict[str,object])->DatasetRecord|None:

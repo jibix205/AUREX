@@ -1,9 +1,12 @@
 """Atomic non-secret runtime-profile persistence."""
 import json
 import shutil
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from pathlib import Path
+
 from aurex.runtime.profile import RuntimeProfileConfiguration, load_runtime_profile
+
+
 class RuntimeProfileStore:
  def __init__(self,path:Path):self.path=path
  def save(self,profile:RuntimeProfileConfiguration):

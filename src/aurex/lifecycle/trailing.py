@@ -1,6 +1,9 @@
 from decimal import Decimal
+
 from aurex.execution.models import PositionSnapshot
-from aurex.lifecycle.models import LifecycleAction,LifecycleDecision,LifecyclePolicy
+from aurex.lifecycle.models import LifecycleAction, LifecycleDecision, LifecyclePolicy
+
+
 def recommend(position:PositionSnapshot,price:Decimal,policy:LifecyclePolicy)->LifecycleDecision:
  if not policy.trailing_distance or policy.trailing_distance<=0:return LifecycleDecision(action=LifecycleAction.NONE,approved=False,explanation='Trailing policy is disabled.')
  buy=position.direction.upper()=='BUY'; target=price-policy.trailing_distance if buy else price+policy.trailing_distance; current=position.stop_loss

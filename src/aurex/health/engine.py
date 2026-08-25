@@ -1,13 +1,16 @@
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from time import perf_counter
-from aurex.core.events import DomainEvent,EventType
+
+from aurex.core.events import DomainEvent, EventType
 from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.health.checks import HealthCheck
-from aurex.health.models import HealthComponent,HealthSnapshot,HealthStatus
+from aurex.health.models import HealthSnapshot, HealthStatus
 from aurex.health.recovery import RecoveryCoordinator
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
+
+
 class SystemHealthMonitor:
  def __init__(self,checks:tuple[HealthCheck,...],events:EventBus,knowledge:KnowledgeBaseRepository,metrics:MetricsRegistry,recovery:RecoveryCoordinator|None=None):self.checks,self.events,self.knowledge,self.metrics,self.recovery=checks,events,knowledge,metrics,recovery or RecoveryCoordinator();self._started=datetime.now(UTC);self._last_heartbeat=None;self._heartbeat_timed_out=False
  async def run(self,account_id:str|None=None)->HealthSnapshot:

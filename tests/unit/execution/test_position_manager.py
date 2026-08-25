@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 from decimal import Decimal
-from aurex.execution import PositionManager, PositionSnapshot, ExecutionStatus
+
+from aurex.execution import ExecutionStatus, PositionManager, PositionSnapshot
+
 
 def test_position_manager_groups_and_transitions_history() -> None:
  manager=PositionManager(); now=datetime.now(UTC)

@@ -1,10 +1,13 @@
 import asyncio
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from pathlib import Path
-from aurex.infrastructure.database import KnowledgeBaseRepository,SQLiteDatabase
+
+from aurex.infrastructure.database import KnowledgeBaseRepository, SQLiteDatabase
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
 from aurex.telegram import *
+
+
 def test_authorization_routing_events_and_history(tmp_path:Path):
  async def run():
   db=SQLiteDatabase(tmp_path/'t.db');db.migrate();events=[]

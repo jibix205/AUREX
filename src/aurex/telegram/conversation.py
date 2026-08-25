@@ -1,6 +1,8 @@
 """Secure Telegram conversation controller with expiry, navigation, and text routing."""
-from datetime import UTC,datetime,timedelta
-from aurex.telegram.session import ConversationState,SessionManager
+from datetime import UTC, datetime, timedelta
+
+from aurex.telegram.session import ConversationState, SessionManager
+
 
 class ConversationController:
  def __init__(self,sessions:SessionManager,wizard,transport,timeout:timedelta=timedelta(minutes=5),risk_editor=None):

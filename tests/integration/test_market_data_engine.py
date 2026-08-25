@@ -33,15 +33,15 @@ def test_market_engine_publishes_updates_candles_and_health(tmp_path: Path) -> N
         events: list[str] = []
 
         async def capture(event: object) -> None:
-            events.append(str(getattr(event, "event_type")))
+            events.append(str(event.event_type))
 
         bus = EventBus()
         bus.subscribe("*", capture)
         engine = MarketDataEngine(cache, bus, repository, MetricsRegistry(), (Timeframe.M1,), stale_after_seconds=5)
         now = datetime.now(UTC).replace(microsecond=0)
         gateway = FakeMarketGateway([
-            Tick(symbol="BTCUSD", timestamp=now, bid=Decimal("100"), ask=Decimal("101"), volume=Decimal("1")),
-            Tick(symbol="BTCUSD", timestamp=now + timedelta(seconds=61), bid=Decimal("102"), ask=Decimal("103"), volume=Decimal("1")),
+            Tick(symbol="BTCUSD", timestamp=now, bid=Decimal(100), ask=Decimal(101), volume=Decimal(1)),
+            Tick(symbol="BTCUSD", timestamp=now + timedelta(seconds=61), bid=Decimal(102), ask=Decimal(103), volume=Decimal(1)),
         ])
         assert await engine.poll_once(gateway, ["BTCUSD"], "demo") == 2
         assert cache.latest_tick("BTCUSD") is not None

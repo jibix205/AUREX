@@ -1,9 +1,11 @@
 """MT5 infrastructure-only market-data adapter implementing MarketDataGateway."""
 import asyncio
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Mapping
+
 from aurex.market.models import Candle, Tick, Timeframe
+
 
 class MT5MarketDataAdapter:
  def __init__(self,gateway,canonical_to_broker:Mapping[str,str],retries:int=3,timeout:float=5):self._gateway,self._symbols,self._retries,self._timeout=gateway,dict(canonical_to_broker),retries,timeout

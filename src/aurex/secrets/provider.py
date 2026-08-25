@@ -1,6 +1,7 @@
 """Secret storage contracts. Secret values must never be logged or persisted in JSON."""
 from typing import Protocol, runtime_checkable
 
+
 @runtime_checkable
 class SecretProvider(Protocol):
     def store(self, key: str, value: str) -> None: ...

@@ -3,6 +3,16 @@
 from datetime import UTC, datetime
 from time import perf_counter
 
+from aurex.ai.scorers import (
+    DecisionScorer,
+    LiquidityScorer,
+    MarketHealthScorer,
+    RiskSuitabilityScorer,
+    SessionScorer,
+    SpreadScorer,
+    StructureScorer,
+    VolatilityScorer,
+)
 from aurex.core.contracts.ai_decision import DecisionScores, Recommendation
 from aurex.core.contracts.strategy import TradeProposal
 from aurex.core.events import DomainEvent, EventType
@@ -10,7 +20,6 @@ from aurex.core.utilities.identifiers import new_correlation_id
 from aurex.infrastructure.database import KnowledgeBaseRepository
 from aurex.intelligence import EventBus
 from aurex.observability import MetricsRegistry
-from aurex.ai.scorers import DecisionScorer, ScoreComponent, StructureScorer, LiquidityScorer, MarketHealthScorer, SessionScorer, SpreadScorer, VolatilityScorer, RiskSuitabilityScorer
 
 
 class DeterministicAIDecisionEngine:

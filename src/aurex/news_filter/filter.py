@@ -1,6 +1,9 @@
-from datetime import UTC,datetime
+from datetime import UTC, datetime
+
 from aurex.news_filter.calendar import priority_at_least
-from aurex.news_filter.models import NewsDecision,NewsFilterResult
+from aurex.news_filter.models import NewsDecision, NewsFilterResult
+
+
 class NewsFilter:
  def __init__(self,provider,configuration,metrics=None):self.provider,self.configuration,self.metrics=provider,configuration,metrics
  def evaluate(self,proposals,now=None):

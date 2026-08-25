@@ -1,6 +1,5 @@
-from datetime import UTC, datetime
-
 import asyncio
+from datetime import UTC, datetime
 
 from aurex.core.events import DomainEvent
 from aurex.intelligence import EventBus

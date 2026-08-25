@@ -1,6 +1,9 @@
-from datetime import datetime,timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
-from pydantic import BaseModel,ConfigDict,Field
+
+from pydantic import BaseModel, ConfigDict
+
+
 class SchedulerStatus(StrEnum): STARTING='starting';RUNNING='running';PAUSED='paused';STOPPED='stopped';FAILED='failed'
 class SchedulerPriority(StrEnum): CRITICAL='critical';HIGH='high';NORMAL='normal';LOW='low';BACKGROUND='background'
 class SchedulerJob(BaseModel): model_config=ConfigDict(frozen=True);job_id:str;job_name:str;category:str;priority:SchedulerPriority=SchedulerPriority.NORMAL;enabled:bool=True;interval:timedelta=timedelta(minutes=1);timeout_seconds:float=30;retry_limit:int=0;next_run:datetime|None=None;last_run:datetime|None=None;average_duration:float=0;last_duration:float=0;last_status:SchedulerStatus=SchedulerStatus.STOPPED;correlation_id:str=''

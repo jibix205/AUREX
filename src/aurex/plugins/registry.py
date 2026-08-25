@@ -1,5 +1,8 @@
-from datetime import UTC,datetime
+from datetime import UTC, datetime
+
 from aurex.plugins.models import PluginRecord
+
+
 class PluginRegistry:
  def __init__(self,checker):self.checker=checker;self._items={};self.history=[]
  def register(self,plugin,enabled=None):

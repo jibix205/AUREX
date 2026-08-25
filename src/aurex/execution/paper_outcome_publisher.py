@@ -1,6 +1,9 @@
 """Replay-safe bridge from paper lifecycle terminal events to immutable outcomes."""
 from decimal import Decimal
+
 from aurex.strategy_performance import TradeOutcome
+
+
 class PaperOutcomePublisher:
  def __init__(self,tracker,paper_adapter,metrics=None):self.tracker,self.paper_adapter,self.metrics=tracker,paper_adapter,metrics;self._seen=set()
  async def handle(self,event):

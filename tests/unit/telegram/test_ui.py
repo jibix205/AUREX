@@ -1,4 +1,6 @@
 from aurex.telegram.ui import main_menu
+
+
 def test_main_menu_uses_inline_callbacks():
  menu=main_menu()
  buttons=[button for row in menu['inline_keyboard'] for button in row]

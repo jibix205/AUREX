@@ -1,4 +1,3 @@
-import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -18,6 +17,7 @@ from aurex.intelligence import EventBus
 from aurex.market.models import MarketActivity, MarketHealth, MarketIntelligenceSnapshot, Timeframe
 from aurex.news_filter import NewsFilter, NewsFilterConfiguration
 from aurex.observability import MetricsRegistry, RuntimeMetrics
+from aurex.orchestration import StrategyRegistry
 from aurex.paper_validation import PaperTrade
 from aurex.plugins import PluginCompatibilityChecker, PluginManifest, PluginRegistry
 from aurex.recovery import RecoveryEngine
@@ -27,7 +27,6 @@ from aurex.runtime.plugins import PluginDiscoveryService, RuntimeStrategyConfigu
 from aurex.runtime.trading_pipeline import RuntimeTradingPipeline
 from aurex.scheduler import RuntimeScheduler
 from aurex.strategy_coordinator import StrategyCoordinator
-from aurex.orchestration import StrategyRegistry
 
 
 class AcceptanceBroker:
@@ -242,11 +241,11 @@ class RuntimeCompositionFixture:
             broker_symbol=symbol,
             asset_class=AssetClass.METAL if symbol == "XAUUSDC" else AssetClass.CRYPTO,
             tick_size=Decimal("0.01"),
-            tick_value=Decimal("1"),
+            tick_value=Decimal(1),
             digits=2,
             point=Decimal("0.01"),
             min_volume=Decimal("0.01"),
-            max_volume=Decimal("100"),
+            max_volume=Decimal(100),
             volume_step=Decimal("0.01"),
             trading_allowed=True,
         )
@@ -254,15 +253,15 @@ class RuntimeCompositionFixture:
     def account(self) -> AccountRiskSnapshot:
         return AccountRiskSnapshot(
             account_id="demo",
-            balance=Decimal("10000"),
-            equity=Decimal("10000"),
-            free_margin=Decimal("9000"),
-            used_margin=Decimal("0"),
-            daily_risk_used_percent=Decimal("0"),
-            weekly_loss_percent=Decimal("0"),
-            monthly_loss_percent=Decimal("0"),
-            peak_equity=Decimal("10000"),
-            floating_drawdown_percent=Decimal("0"),
+            balance=Decimal(10000),
+            equity=Decimal(10000),
+            free_margin=Decimal(9000),
+            used_margin=Decimal(0),
+            daily_risk_used_percent=Decimal(0),
+            weekly_loss_percent=Decimal(0),
+            monthly_loss_percent=Decimal(0),
+            peak_equity=Decimal(10000),
+            floating_drawdown_percent=Decimal(0),
         )
 
     def risk_request(self, proposal, decision, context) -> RiskRequest:
@@ -307,8 +306,8 @@ class RuntimeCompositionFixture:
         await services.tracker.terminal(
             outcome,
             Decimal("1.3"),
-            Decimal("1"),
-            Decimal("1"),
+            Decimal(1),
+            Decimal(1),
             outcome,
             now,
             "acceptance-correlation",
